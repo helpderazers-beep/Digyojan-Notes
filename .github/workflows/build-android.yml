@@ -12,84 +12,139 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v6
         with:
           node-version: '22'
-          cache: 'npm'
 
       - name: Setup Java JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Setup Android SDK
+      - name: Setup Android SDK (API 36 for Capacitor 8)
         run: |
           set -e
-          ANDROID_HOME=/usr/local/lib/android/sdk
-          CMDLINE_TOOLS_DIR="$ANDROID_HOME/cmdline-tools/latest"
+          ANDROID_SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          if [ ! -d "$ANDROID_SDK" ] || [ ! -w "$ANDROID_SDK" ]; then
+            ANDROID_SDK="$HOME/android-sdk"
+          fi
+          CMDLINE_TOOLS_DIR="$ANDROID_SDK/cmdline-tools/latest"
           mkdir -p "$CMDLINE_TOOLS_DIR"
 
           if [ ! -x "$CMDLINE_TOOLS_DIR/bin/sdkmanager" ]; then
-            curl -sSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdline-tools.zip
+            rm -rf /tmp/cmdline-tools.zip /tmp/cmdline-extracted
+            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-14742923_latest.zip -o /tmp/cmdline-tools.zip
             unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-extracted
-            mv /tmp/cmdline-extracted/cmdline-tools/* "$CMDLINE_TOOLS_DIR/"
+            cp -R /tmp/cmdline-extracted/cmdline-tools/* "$CMDLINE_TOOLS_DIR/"
             rm -rf /tmp/cmdline-tools.zip /tmp/cmdline-extracted
           fi
 
-          yes | "$CMDLINE_TOOLS_DIR/bin/sdkmanager" --licenses > /dev/null
-          "$CMDLINE_TOOLS_DIR/bin/sdkmanager" \
+          set +o pipefail
+          yes | "$CMDLINE_TOOLS_DIR/bin/sdkmanager" --sdk_root="$ANDROID_SDK" --licenses > /dev/null || true
+          "$CMDLINE_TOOLS_DIR/bin/sdkmanager" --sdk_root="$ANDROID_SDK" \
             "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
+            "platforms;android-36" \
+            "build-tools;36.0.0"
 
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "$CMDLINE_TOOLS_DIR/bin:$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "ANDROID_HOME=$ANDROID_SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK" >> "$GITHUB_ENV"
+          echo "$CMDLINE_TOOLS_DIR/bin:$ANDROID_SDK/platform-tools" >> "$GITHUB_PATH"
 
       - name: Prepare web assets
         run: |
+          set -e
           mkdir -p www
           if [ -f "index.html" ]; then
             cp index.html www/index.html
+          elif [ -f "inde.html" ]; then
+            cp inde.html www/index.html
           elif [ -f "idmex.html" ]; then
             cp idmex.html www/index.html
+          elif [ -f "www/index.html" ]; then
+            echo "Using existing www/index.html"
           else
-            echo "Error: index.html not found in repository root."
-            exit 1
+            FIRST_HTML=$(find . -maxdepth 1 -type f -name "*.html" | head -n 1)
+            if [ -n "$FIRST_HTML" ]; then
+              cp "$FIRST_HTML" www/index.html
+              echo "Copied $FIRST_HTML to www/index.html"
+            else
+              echo "Error: No HTML file (index.html / inde.html) found in repository root."
+              exit 1
+            fi
+          fi
+          test -s www/index.html
+
+      - name: Install Capacitor 8 and initialize Android project
+        run: |
+          set -e
+          if [ ! -f "package.json" ]; then
+            cat > package.json << 'EOF'
+          {
+            "name": "digyojan-notes",
+            "version": "1.0.0",
+            "private": true
+          }
+          EOF
           fi
 
-      - name: Install dependencies and initialize Capacitor
-        run: |
-          if [ ! -f "package.json" ]; then
-            npm init -y
-            npm install @capacitor/core @capacitor/cli @capacitor/android
-          else
-            npm install
-            npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
-          fi
+          npm install \
+            @capacitor/core@^8 \
+            @capacitor/cli@^8 \
+            @capacitor/android@^8 \
+            @capacitor/app@^8 \
+            @capacitor/filesystem@^8 \
+            @capacitor/share@^8
 
           if [ ! -f "capacitor.config.json" ] && [ ! -f "capacitor.config.ts" ]; then
-            npx cap init "MyApp" "com.example.myapp" --web-dir=www
+            cat > capacitor.config.json << 'EOF'
+          {
+            "appId": "com.digyojan.notes",
+            "appName": "Digyojan Notes",
+            "webDir": "www"
+          }
+          EOF
           fi
 
           if [ ! -d "android" ]; then
             npx cap add android
           fi
 
+          node << 'EOF'
+          const fs = require('fs');
+          const p = 'android/app/src/main/AndroidManifest.xml';
+          if (fs.existsSync(p)) {
+            let xml = fs.readFileSync(p, 'utf8');
+            const tags = [
+              ['android.permission.CAMERA', '<uses-permission android:name="android.permission.CAMERA" />'],
+              ['android.permission.RECORD_AUDIO', '<uses-permission android:name="android.permission.RECORD_AUDIO" />'],
+              ['android.permission.MODIFY_AUDIO_SETTINGS', '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />'],
+              ['android.hardware.camera', '<uses-feature android:name="android.hardware.camera" android:required="false" />'],
+              ['android.hardware.microphone', '<uses-feature android:name="android.hardware.microphone" android:required="false" />']
+            ];
+            const toAdd = tags.filter(([key]) => !xml.includes(key)).map(([, tag]) => tag);
+            if (toAdd.length && xml.includes('<application')) {
+              xml = xml.replace('<application', toAdd.join('\n    ') + '\n    <application');
+              fs.writeFileSync(p, xml, 'utf8');
+            }
+          }
+          EOF
+
       - name: Sync Capacitor and build Debug APK
         run: |
+          set -e
           npx cap sync android
+          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
-          name: app-debug-apk
+          name: digyojan-notes-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
