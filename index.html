@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -31,6 +30,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
 .small{font-size:12px;}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 18px;border-radius:var(--radius-sm);font-size:14px;font-weight:600;transition:transform .18s var(--ease),background-color .2s var(--ease),box-shadow .2s var(--ease),border-color .2s var(--ease);user-select:none;text-decoration:none;}
 .btn:active{transform:scale(.95);}
+.btn:disabled{opacity:.65;pointer-events:none;}
 .btn-primary{background:var(--accent);color:#FFF;box-shadow:0 6px 16px rgba(108,92,231,.24);}
 .btn-primary:hover{background:var(--accent-light);}
 .btn-secondary{background:var(--surface);color:var(--ink);border:1px solid var(--border);box-shadow:var(--shadow-xs);}
@@ -248,6 +248,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
 .info-doc-section h4{margin:0 0 6px;font-size:14.5px;font-weight:700;color:var(--ink);}
 .info-doc-section p,.info-doc-section li{margin:0;font-size:13.2px;line-height:1.58;color:var(--ink-soft);}
 .info-doc-list{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:5px;}
+.admob-status-pill{margin-top:10px;padding:8px 10px;border-radius:10px;background:var(--surface-soft);border:1px solid var(--border);font-size:11.5px;color:var(--muted);line-height:1.4;word-break:break-word;}
 
 /* Ad Slots (Collapsed when inactive) */
 .ad-slot{display:none;width:100%;margin:14px 0 4px;border-radius:var(--radius-md);overflow:hidden;background:var(--surface);border:1px solid var(--border);min-height:0;}
@@ -322,7 +323,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
   .slip-paper{border:1.5px solid #181D2C!important;box-shadow:none!important;border-radius:8px!important;padding:24px!important;page-break-inside:avoid;break-inside:avoid;}
   .vc-preview-wrap,.vc-canvas-box{border:none!important;box-shadow:none!important;padding:0!important;margin:0!important;background:transparent!important;page-break-inside:avoid;break-inside:avoid;}
   .vc-canvas{box-shadow:none!important;max-width:520px!important;width:100%!important;height:auto!important;page-break-inside:avoid;break-inside:avoid;}
-  .vc-canvas.portrait{max-width:360px!important;max-height:92vh!important;width:auto!important;}
+  .vc-canvas.portrait{max-width:360px!important;max-height:90vh!important;width:auto!important;height:auto!important;}
 }
 @media(min-width:640px){
   .main-content{padding:20px 24px calc(114px + env(safe-area-inset-bottom));}
@@ -680,6 +681,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
                 <button type="button" class="btn btn-soft btn-sm" id="replayGuideBtn"></button>
               </div>
               <button type="button" class="btn btn-danger-soft btn-sm btn-block" id="resetDataBtn"></button>
+              <div class="admob-status-pill" id="admobStatusRow"></div>
             </div>
             <div class="card" style="margin-bottom:12px;">
               <div class="h3" id="setLegalTitle" style="margin-bottom:6px;">App Info &amp; Legal</div>
@@ -890,7 +892,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
   (function(){
     'use strict';
 
-    /* 0. SAFE DOM HELPERS, CAPACITOR + INDEXEDDB STORAGE ADAPTER & AD BRIDGE */
+    /* 0. SAFE DOM HELPERS, CAPACITOR + INDEXEDDB STORAGE ADAPTER & ADMOB BRIDGE */
     function byId(id){return document.getElementById(id);}
     function onEl(id,evt,fn){var el=byId(id);if(el)el.addEventListener(evt,fn);return el;}
     function isCapacitorNative(){
@@ -1042,7 +1044,30 @@ button{cursor:pointer;border:none;background:none;padding:0;}
     window.DigyojanStorage=storageAdapter;
 
     var AdManager=(function(){
-      var bridge=null,appOpenTriggered=false,pendingRewards={};
+      /* Swap official Google TEST Ad Unit IDs below with your production AdMob IDs before Play Store release */
+      var ADMOB_CONFIG={
+        IS_TESTING:true,
+        ANDROID_TEST_APP_ID:'ca-app-pub-3940256099942544~3347511713',
+        REWARDED_AD_UNIT_ID:'ca-app-pub-3940256099942544/5224354917',
+        APP_OPEN_AD_UNIT_ID:'ca-app-pub-3940256099942544/9257395921',
+        BANNER_AD_UNIT_ID:'ca-app-pub-3940256099942544/6300978111',
+        ENABLE_APP_OPEN_ON_BOOT:true,
+        PREPARE_TIMEOUT_MS:12000,
+        APP_OPEN_TIMEOUT_MS:6000
+      };
+
+      var bridge=null,appOpenTriggered=false,pendingRewards={},initPromise=null,isInitialized=false,rewardedBusy=false,statusText='';
+
+      function isNativeCap(){
+        try{return !!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());}
+        catch(e){return false;}
+      }
+      function getAdMobPlugin(){
+        try{
+          if(!isNativeCap())return null;
+          return(window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.AdMob)||null;
+        }catch(e){return null;}
+      }
       function resolveBridge(){
         if(bridge)return bridge;
         try{
@@ -1051,30 +1076,248 @@ button{cursor:pointer;border:none;background:none;padding:0;}
         }catch(e){}
         return null;
       }
+      function setStatus(msg){
+        statusText=String(msg||'');
+        emitEvent('digyojan:ad-status',{status:statusText,isTesting:ADMOB_CONFIG.IS_TESTING});
+      }
+      function getStatus(){
+        if(statusText)return statusText;
+        if(!isNativeCap())return 'Browser / WebView mode (AdMob test fallback active)';
+        if(!getAdMobPlugin())return 'Native Capacitor detected, AdMob plugin not installed (fallback active)';
+        return isInitialized?('AdMob initialized ('+(ADMOB_CONFIG.IS_TESTING?'Test IDs':'Production')+')'):'AdMob plugin detected (Test mode ready)';
+      }
       function emitEvent(name,detail){
         try{if(typeof window.CustomEvent==='function')window.dispatchEvent(new window.CustomEvent(name,{detail:detail||{}}));}catch(e){}
       }
+      function withTimeout(promise,ms,errMsg){
+        return new Promise(function(resolve,reject){
+          var done=false,tm=setTimeout(function(){if(!done){done=true;reject(new Error(errMsg||'Operation timed out'));}},ms);
+          Promise.resolve(promise).then(function(val){if(!done){done=true;clearTimeout(tm);resolve(val);}},function(err){if(!done){done=true;clearTimeout(tm);reject(err);}});
+        });
+      }
+      function notifyNotice(msg){
+        try{if(typeof showToast==='function')showToast(msg);}catch(e){}
+      }
+      function ensureInitialized(){
+        var admob=getAdMobPlugin();
+        if(!admob)return Promise.reject(new Error('AdMob plugin not installed'));
+        if(isInitialized)return Promise.resolve(true);
+        if(initPromise)return initPromise;
+        initPromise=(function(){
+          var consentPromise=Promise.resolve();
+          if(typeof admob.requestConsentInfo==='function'){
+            consentPromise=withTimeout(admob.requestConsentInfo(),2500,'Consent check skipped').then(function(info){
+              if(info&&info.isConsentFormAvailable&&info.status==='REQUIRED'&&typeof admob.showConsentForm==='function'){
+                return withTimeout(admob.showConsentForm(),15000,'Consent form timeout').catch(function(){});
+              }
+            }).catch(function(){});
+          }
+          return consentPromise.then(function(){
+            return withTimeout(admob.initialize({initializeForTesting:!!ADMOB_CONFIG.IS_TESTING}),5000,'AdMob init timeout');
+          }).then(function(){
+            isInitialized=true;
+            setStatus('AdMob ready ('+(ADMOB_CONFIG.IS_TESTING?'Test Mode':'Live')+')');
+            return true;
+          }).catch(function(err){
+            initPromise=null;
+            setStatus('AdMob init failed: '+(err&&err.message?err.message:'error'));
+            throw err;
+          });
+        })();
+        return initPromise;
+      }
+
       function resolveRewarded(token){
         if(token&&pendingRewards[token]){var fn=pendingRewards[token];delete pendingRewards[token];fn();return true;}
         var keys=Object.keys(pendingRewards);if(!keys.length)return false;
         var k=keys[keys.length-1],fnLatest=pendingRewards[k];delete pendingRewards[k];fnLatest();return true;
       }
+
       function triggerAppOpenAd(reason){
         if(appOpenTriggered)return false;
         appOpenTriggered=true;
         var payload={reason:reason||'app_open',timestamp:Date.now()};
         emitEvent('digyojan:ad-app-open',payload);
+        var admob=getAdMobPlugin();
+        if(admob&&ADMOB_CONFIG.ENABLE_APP_OPEN_ON_BOOT){
+          ensureInitialized().then(function(){
+            if(typeof admob.loadAppOpen==='function'&&typeof admob.showAppOpen==='function'){
+              return withTimeout(admob.loadAppOpen({adId:ADMOB_CONFIG.APP_OPEN_AD_UNIT_ID}),ADMOB_CONFIG.APP_OPEN_TIMEOUT_MS,'App Open load timeout').then(function(){
+                if(document.visibilityState==='visible'&&!rewardedBusy){
+                  return admob.showAppOpen({adId:ADMOB_CONFIG.APP_OPEN_AD_UNIT_ID});
+                }
+              });
+            }
+          }).catch(function(err){
+            setStatus('App Open skipped: '+(err&&err.message?err.message:'unavailable'));
+          });
+          return true;
+        }
         var b=resolveBridge();
         if(b&&typeof b.showAppOpenAd==='function'){try{b.showAppOpenAd(payload.reason);}catch(e){}return true;}
         return false;
       }
-      function triggerRewardedAd(placement,onRewarded){
-        var done=false;
-        function finishOnce(){if(done)return;done=true;if(typeof onRewarded==='function'){try{onRewarded();}catch(e){}}}
+
+      function invokeCallbackSafe(fn,arg){
+        if(typeof fn==='function'){try{fn(arg);}catch(e){}}
+      }
+
+      function runAfterForegroundVisible(fn){
+        if(document.visibilityState==='visible'){
+          setTimeout(fn,180);
+          return;
+        }
+        var fired=false,safety=null;
+        function onVis(){
+          if(document.visibilityState==='visible'&&!fired){
+            fired=true;
+            document.removeEventListener('visibilitychange',onVis);
+            if(safety)clearTimeout(safety);
+            setTimeout(fn,220);
+          }
+        }
+        document.addEventListener('visibilitychange',onVis);
+        safety=setTimeout(function(){
+          if(!fired){
+            fired=true;
+            document.removeEventListener('visibilitychange',onVis);
+            fn();
+          }
+        },1400);
+      }
+
+      function triggerRewardedAd(placement,onRewarded,onFallback){
         var payload={placement:placement||'rewarded',timestamp:Date.now()};
         emitEvent('digyojan:ad-rewarded',payload);
+
+        var fbHandler=function(info){
+          if(typeof onFallback==='function')invokeCallbackSafe(onFallback,info);
+          else if(info&&info.reason!=='closed_before_reward')invokeCallbackSafe(onRewarded,info);
+        };
+
+        if(isNativeCap()){
+          var admob=getAdMobPlugin();
+          if(!admob){
+            setStatus('AdMob plugin not installed — fallback active');
+            notifyNotice('AdMob plugin not installed — continuing safely.');
+            fbHandler({reason:'plugin_missing',rewarded:false,message:'AdMob plugin not found'});
+            return;
+          }
+          if(rewardedBusy){
+            notifyNotice('Ad is already opening, please wait...');
+            return;
+          }
+          rewardedBusy=true;
+          notifyNotice('Loading test rewarded ad...');
+
+          var settled=false,rewardEarned=false,rewardPayload=null,adShowed=false;
+          var listenerPromises=[],prepTimer=null,resumeTimer=null;
+
+          function cleanupAll(){
+            if(prepTimer){clearTimeout(prepTimer);prepTimer=null;}
+            if(resumeTimer){clearTimeout(resumeTimer);resumeTimer=null;}
+            document.removeEventListener('visibilitychange',onResumeFallback);
+            var copy=listenerPromises.slice();listenerPromises=[];
+            copy.forEach(function(p){
+              Promise.resolve(p).then(function(h){if(h&&typeof h.remove==='function')return h.remove();}).catch(function(){});
+            });
+          }
+          function finishSuccessOrEarlyClose(){
+            if(settled)return;
+            settled=true;
+            cleanupAll();
+            rewardedBusy=false;
+            runAfterForegroundVisible(function(){
+              if(rewardEarned){
+                setStatus('Rewarded ad completed (Test ID)');
+                invokeCallbackSafe(onRewarded,{source:'admob',rewarded:true,reward:rewardPayload});
+              }else{
+                setStatus('Rewarded ad closed before reward');
+                fbHandler({reason:'closed_before_reward',rewarded:false,message:'Closed before reward'});
+              }
+            });
+          }
+          function failSafely(reason,err){
+            if(settled)return;
+            settled=true;
+            cleanupAll();
+            rewardedBusy=false;
+            var msg=(err&&(err.message||err.errorMessage||err.code))?String(err.message||err.errorMessage||err.code):reason;
+            setStatus('AdMob fallback ('+reason+'): '+msg);
+            notifyNotice('Test ad unavailable ('+reason.replace(/_/g,' ')+') — continuing.');
+            runAfterForegroundVisible(function(){
+              fbHandler({reason:reason,rewarded:false,error:msg});
+            });
+          }
+          function onResumeFallback(){
+            if(adShowed&&document.visibilityState==='visible'&&!settled){
+              if(resumeTimer)clearTimeout(resumeTimer);
+              resumeTimer=setTimeout(function(){
+                if(!settled)finishSuccessOrEarlyClose();
+              },2400);
+            }
+          }
+
+          if(typeof admob.addListener==='function'){
+            try{
+              listenerPromises.push(admob.addListener('onRewardedVideoAdReward',function(rew){
+                rewardEarned=true;
+                rewardPayload=rew||null;
+              }));
+              listenerPromises.push(admob.addListener('onRewardedVideoAdShowed',function(){
+                adShowed=true;
+              }));
+              listenerPromises.push(admob.addListener('onRewardedVideoAdDismissed',function(){
+                finishSuccessOrEarlyClose();
+              }));
+              listenerPromises.push(admob.addListener('onRewardedVideoAdFailedToLoad',function(err){
+                failSafely('prepare_failed',err);
+              }));
+              listenerPromises.push(admob.addListener('onRewardedVideoAdFailedToShow',function(err){
+                failSafely('show_failed',err);
+              }));
+            }catch(e){}
+          }
+
+          document.addEventListener('visibilitychange',onResumeFallback);
+
+          Promise.all(listenerPromises).catch(function(){}).then(function(){
+            if(settled)return;
+            return ensureInitialized();
+          }).then(function(){
+            if(settled)return;
+            if(typeof admob.prepareRewardVideoAd!=='function'||typeof admob.showRewardVideoAd!=='function'){
+              throw new Error('Rewarded API unavailable on plugin');
+            }
+            return withTimeout(
+              admob.prepareRewardVideoAd({adId:ADMOB_CONFIG.REWARDED_AD_UNIT_ID,isTesting:!!ADMOB_CONFIG.IS_TESTING}),
+              ADMOB_CONFIG.PREPARE_TIMEOUT_MS,
+              'Rewarded ad load timeout'
+            );
+          }).then(function(){
+            if(settled)return;
+            adShowed=true;
+            return admob.showRewardVideoAd();
+          }).then(function(showRes){
+            if(settled)return;
+            if(showRes&&(typeof showRes.amount==='number'||typeof showRes.type==='string')){
+              rewardEarned=true;
+              rewardPayload=showRes;
+            }
+            if(typeof admob.addListener!=='function'){
+              finishSuccessOrEarlyClose();
+            }
+          }).catch(function(err){
+            failSafely('ad_error',err);
+          });
+          return;
+        }
+
+        /* Non-native fallback: check optional custom bridge, else browser/WebView fallback */
         var b=resolveBridge();
         if(b&&typeof b.showRewardedAd==='function'){
+          var done=false;
+          var finishOnce=function(){if(done)return;done=true;invokeCallbackSafe(onRewarded,{source:'custom_bridge',rewarded:true});};
           var token='rw_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
           pendingRewards[token]=finishOnce;
           try{
@@ -1086,8 +1329,12 @@ button{cursor:pointer;border:none;background:none;padding:0;}
           }catch(e){delete pendingRewards[token];finishOnce();return;}
           delete pendingRewards[token];
         }
-        finishOnce();
+
+        setStatus('Browser / WebView mode (AdMob test fallback)');
+        notifyNotice('AdMob Test Mode: non-native browser — continuing');
+        fbHandler({reason:'non_native',rewarded:false,message:'Not running on native Capacitor'});
       }
+
       function activateSlot(slotId,content){
         var el=byId(slotId)||document.querySelector('[data-ad-slot="'+slotId+'"]');if(!el)return false;
         if(typeof content==='string')el.innerHTML=content;
@@ -1103,11 +1350,29 @@ button{cursor:pointer;border:none;background:none;padding:0;}
         emitEvent('digyojan:ad-slots-refresh',{count:slots.length});
         if(b&&typeof b.renderBanner==='function')slots.forEach(function(slot){try{b.renderBanner(slot.getAttribute('data-ad-slot')||slot.id,slot);}catch(e){}});
       }
-      return{setBridge:function(c){if(c&&typeof c==='object'){bridge=c;refreshSlots();}},triggerAppOpenAd:triggerAppOpenAd,triggerRewardedAd:triggerRewardedAd,resolveRewarded:resolveRewarded,activateSlot:activateSlot,deactivateSlot:deactivateSlot,refreshSlots:refreshSlots};
+
+      if(isNativeCap()&&getAdMobPlugin()){
+        setTimeout(function(){ensureInitialized().catch(function(){});},1200);
+      }else{
+        setStatus(getStatus());
+      }
+
+      return{
+        CONFIG:ADMOB_CONFIG,
+        setBridge:function(c){if(c&&typeof c==='object'){bridge=c;refreshSlots();}},
+        ensureInitialized:ensureInitialized,
+        getStatus:getStatus,
+        isBusy:function(){return rewardedBusy;},
+        triggerAppOpenAd:triggerAppOpenAd,
+        triggerRewardedAd:triggerRewardedAd,
+        resolveRewarded:resolveRewarded,
+        activateSlot:activateSlot,
+        deactivateSlot:deactivateSlot,
+        refreshSlots:refreshSlots
+      };
     })();
     window.DigyojanAds=AdManager;
-
-    /* 1. SVG ICONS */
+/* 1. SVG ICONS */
     function svgIcon(name,size){
       var s=size||18,b='width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"';
       var p={
@@ -1493,7 +1758,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
       cropTitle:{en:'Crop Logo Image',hi:'लोगो इमेज क्रॉप करें',both:'Crop Logo / इमेज क्रॉप',ta:'லோகோ படத்தை க்ராப் செய்',gu:'લોગો ફોટો ક્રોપ કરો',pa:'ਲੋਗੋ ਤਸਵੀਰ ਕ੍ਰੌਪ ਕਰੋ'},
       cropHint:{en:'Drag to move and use slider to zoom.',hi:'फोटो खिसकाने के लिए ड्रैग करें और ज़ूम करें।',both:'Drag image to position & slide to zoom.',ta:'நகர்த்த இழுக்கவும், பெரிதாக்க ஸ்லைடரை பயன்படுத்தவும்.',gu:'ફોટો ખસેડવા ડ્રેગ કરો અને ઝૂમ કરો.',pa:'ਤਸਵੀਰ ਖਿਸਕਾਉਣ ਲਈ ਡ੍ਰੈਗ ਕਰੋ ਅਤੇ ਜ਼ੂਮ ਕਰੋ।'},
       cropZoom:{en:'Zoom',hi:'ज़ूम',both:'Zoom',ta:'ஜூம்',gu:'ઝૂમ',pa:'ਜ਼ੂਮ'},
-      applyCrop:{en:'Apply Crop & Set Logo',hi:'क्रॉप सेव करें व लोगो लगाएं',both:'Apply Crop & Set Logo',ta:'க்ராப் சேமி & லோகோ அமை',gu:'ક્રોપ સેવ કરો અને લોગો લગાવો',pa:'ਕ੍ਰੌਪ ਸੇਵ ਕਰੋ ਅਤੇ ਲੋਗੋ ਲਗਾਓ'},
+      applyCrop:{en:'Apply Crop & Set Logo',hi:'क्रॉप सेव करें व लोगो लगाएं',both:'Apply Crop & Set Logo',ta:'க்ராப் சேமி & லோகோ அமை',gu:'ક્રોપ સેવ કરો અને લોગો લગાવો',pa:'ਕ੍ਰੌਪ ਸੇਵ ਕਰੋ ਅਤੇ ਲੋગੋ ਲਗਾਓ'},
       saveDrawLogo:{en:'Save Drawn Logo',hi:'बनाया लोगो सेव करें',both:'Save Drawn Logo',ta:'வரைந்த லோகோ சேமி',gu:'દોરેલો લોગો સેવ કરો',pa:'ਬਣਾਇਆ ਲੋਗੋ ਸੇਵ ਕਰੋ'},
       obTitle3:{en:'Ready in 3 Simple Steps',hi:'बस 3 सरल सुविधाएं',both:'Simple Guide / सरल परिचय',ta:'3 எளிய படிகளில் தயார்',gu:'ફક્ત 3 સરળ સુવિધાઓ',pa:'ਬੱਸ 3 ਸਰਲ ਸਹੂਲਤਾਂ'},
       obSub3:{en:'Only what you truly need every day.',hi:'केवल वही जो प्रतिदिन काम आए।',both:'Clean & practical for daily sewa.',ta:'தினசரி தேவைப்படும் அனைத்தும் ஒரே இடத்தில்.',gu:'દરરોજ ઉપયોગી એવી સરળ સુવિધાઓ.',pa:'ਰੋਜ਼ਾਨਾ ਵਰਤੋਂ ਲਈ ਸਭ ਕੁਝ ਸਾਫ਼ ਅਤੇ ਸਰਲ।'},
@@ -1593,7 +1858,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
       lblPlace:{en:'Place / Address',hi:'स्थान / पता',both:'Place / स्थान',ta:'இடம் / முகவரி',gu:'સ્થળ / સરનામું',pa:'ਸਥਾਨ / ਪਤਾ'},
       phPlace:{en:'Home, Temple, or Address',hi:'घर, मंदिर या पता लिखें',both:'Home, Temple or Address',ta:'வீடு, கோவில் அல்லது முகவரி',gu:'ઘર, મંદિર કે સરનામું લખો',pa:'ਘਰ, ਮੰਦਰ ਜਾਂ ਪਤਾ ਲਿਖੋ'},
       lblDakshina:{en:'Dakshina / Fee (Rs.)',hi:'दक्षिणा / शुल्क (₹)',both:'Dakshina / दक्षिणा (₹)',ta:'தக்ஷிணை / கட்டணம் (₹)',gu:'દક્ષિણા / શુલ્ક (₹)',pa:'ਦਕਸ਼ਿਣਾ / ਫੀਸ (₹)'},
-      lblAdvance:{en:'Advance / Received (Rs.)',hi:'प्राप्त राशि (₹)',both:'Received / प्राप्त (₹)',ta:'பெற்ற தொகை (₹)',gu:'મેળવેલ રકમ (₹)',pa:'ਪ੍ਰਾਪਤ ਰਕਮ (₹)'},
+      lblAdvance:{en:'Advance / Received (Rs.)',hi:'प्राप्त राशि (₹)',both:'Received / प्राप्त (₹)',ta:'பெற்ற தொகை (₹)',gu:'મેળવેલ રકમ (₹)',pa:'ਪ੍ਰਾਪਤ ਰકਮ (₹)'},
       lblApptNotes:{en:'Quick Note',hi:'संक्षिप्त नोट',both:'Quick Note / नोट',ta:'குறிப்பு',gu:'ટૂંકી નોટ',pa:'ਸੰਖੇਪ ਨੋਟ'},
       lblNoteTitle:{en:'Note Title',hi:'नोट का शीर्षक',both:'Note Title / शीर्षक',ta:'குறிப்பு தலைப்பு',gu:'નોટનું શીર્ષક',pa:'ਨੋਟ ਦਾ ਸਿਰਲੇਖ'},
       phNoteTitle:{en:'e.g. Puja Samagri, Sankalp, Reminder',hi:'जैसे: पूजा सामग्री, संकल्प, रिमाइंडर',both:'Samagri, Sankalp, Reminder...',ta:'எ.கா: பூஜை சாமக்ரி, சங்கல்பம்',gu:'દા.ત. પૂજા સામગ્રી, સંકલ્પ',pa:'ਜਿਵੇਂ: ਪੂਜਾ ਸਮੱਗਰੀ, ਸੰਕਲਪ'},
@@ -1752,18 +2017,27 @@ button{cursor:pointer;border:none;background:none;padding:0;}
     function syncWakeLock(){if(!('wakeLock' in navigator))return;if(state.settings&&state.settings.wakeLock){if(document.visibilityState==='visible'&&!wakeLockSentinel)navigator.wakeLock.request('screen').then(function(s){wakeLockSentinel=s;s.addEventListener('release',function(){wakeLockSentinel=null;});}).catch(function(){});}else if(wakeLockSentinel){try{wakeLockSentinel.release();}catch(e){}wakeLockSentinel=null;}}
     document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')syncWakeLock();else stopQrCamera();});
 
-    function saveOrShareFile(filename,dataUrl,mimeType,shareTitle,shareText){
+    function saveOrShareFile(filename,dataUrl,mimeType,shareTitle,shareText,rawUtf8Text){
       var fs=getCapPlugin('Filesystem'),capShare=getCapPlugin('Share');
       if(isCapacitorNative()&&fs&&typeof fs.writeFile==='function'){
-        var base64Data=dataUrl.indexOf(',')!==-1?dataUrl.split(',')[1]:dataUrl;
-        var isUtf8=(mimeType==='application/json'||dataUrl.indexOf('data:application/json')===0);
-        var writeOpts=isUtf8?{path:filename,data:decodeURIComponent(escape(atob(base64Data))),directory:'CACHE',encoding:'utf8'}:{path:filename,data:base64Data,directory:'CACHE'};
+        var writeOpts;
+        if(typeof rawUtf8Text==='string'){
+          writeOpts={path:filename,data:rawUtf8Text,directory:'CACHE',encoding:'utf8'};
+        }else{
+          var base64Data=dataUrl.indexOf(',')!==-1?dataUrl.split(',')[1]:dataUrl;
+          writeOpts={path:filename,data:base64Data,directory:'CACHE'};
+        }
         fs.writeFile(writeOpts).then(function(res){
           if(capShare&&typeof capShare.share==='function'&&res&&res.uri){
             return capShare.share({title:shareTitle||filename,text:shareText||'',url:res.uri,dialogTitle:shareTitle||filename});
           }
           showToast('Saved: '+filename);
-        }).catch(function(){triggerBrowserDownload(filename,dataUrl);});
+        }).catch(function(){
+          if(typeof rawUtf8Text==='string'&&window.Blob&&window.URL){
+            var bl=new Blob([rawUtf8Text],{type:mimeType||'application/json'}),u=URL.createObjectURL(bl);
+            triggerBrowserDownload(filename,u);setTimeout(function(){URL.revokeObjectURL(u);},1500);
+          }else triggerBrowserDownload(filename,dataUrl);
+        });
         return;
       }
       triggerBrowserDownload(filename,dataUrl);
@@ -1797,7 +2071,6 @@ button{cursor:pointer;border:none;background:none;padding:0;}
       }else copyFallback(text);
     }
     function copyFallback(text){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(function(){showToast('Copied to clipboard');}).catch(function(){showToast('Ready to copy');});else showToast('Share not supported');}
-
     /* 6. WELCOME OVERLAY */
     var welcomeTimer=null,welcomeHideTimer=null;
     function playSwagtamWelcome(onDone){
@@ -1909,7 +2182,8 @@ button{cursor:pointer;border:none;background:none;padding:0;}
       oc.drawImage(cropState.img,((560-dw)/2+cropState.offX-pad)*f,((560-dh)/2+cropState.offY-pad)*f,dw*f,dh*f);
       var url=out.toDataURL('image/png');closeCropModal();if(cropState.onApply)cropState.onApply(url);
     });
-/* 9. LOGO STUDIO (7 PANDIT FORMATS + FORM CONTROLS) */
+
+    /* 9. LOGO STUDIO (7 PANDIT FORMATS + FORM CONTROLS) */
     var studioCropCallback=null;
     onEl('studioLogoFileInput','change',function(e){
       var file=e.target.files&&e.target.files[0];if(!file)return;
@@ -2568,7 +2842,6 @@ button{cursor:pointer;border:none;background:none;padding:0;}
     function openMantraReadModal(m){if(!m)return;readingMantraObj=m;byId('readMantraTitle').textContent=m.title;byId('closeReadMantraBtn').innerHTML=svgIcon('close',20);byId('readMantraText').textContent=m.text;byId('readMantraMeaning').textContent=m.meaning||'';byId('readMantraJapBtn').innerHTML=svgIcon('bead',17)+' '+esc(tr('japThis'));byId('modalMantraRead').classList.remove('hidden');}
     onEl('closeReadMantraBtn','click',function(){byId('modalMantraRead').classList.add('hidden');});
     onEl('readMantraJapBtn','click',function(){byId('modalMantraRead').classList.add('hidden');if(readingMantraObj){state.jap.mantra=readingMantraObj.title;saveState();switchTab('jap',1);}});
-
     /* 14. JAP COUNTER + 14B. OM MEDITATION SOUND */
     var japAudioCtx=null;
     function ensureAudioCtx(){var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;if(!japAudioCtx)japAudioCtx=new AC();if(japAudioCtx.state==='suspended')japAudioCtx.resume();return japAudioCtx;}
@@ -2668,24 +2941,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
     onEl('japCustomCancelBtn','click',function(){byId('modalJapCustom').classList.add('hidden');});
     onEl('japCustomSaveBtn','click',function(){var v=Math.max(1,Math.min(100000,parseInt(byId('japCustomInput').value,10)||108));byId('modalJapCustom').classList.add('hidden');applyNewJapTarget(v);});
 
-    /* 15. SLIP, QR SCANNER, PNG & SAFE PRINT / PDF */
-    function runAfterAdAndFocus(fn){
-      var invokeTime=Date.now();
-      AdManager.triggerRewardedAd('pdf_export',function(){
-        var wasAsync=(Date.now()-invokeTime)>=60;
-        if(!wasAsync){fn();return;}
-        var done=false;
-        function go(){
-          if(done)return;
-          done=true;
-          document.removeEventListener('visibilitychange',onVis);
-          setTimeout(fn,180);
-        }
-        function onVis(){if(document.visibilityState==='visible')go();}
-        if(document.visibilityState==='visible')go();
-        else{document.addEventListener('visibilitychange',onVis);setTimeout(go,650);}
-      });
-    }
+    /* 15. SLIP, QR SCANNER, PNG & SAFE ADMOB PRINT / PDF */
     function invokeSafePrint(fallbackPngAction){
       var inWv=isWebViewEnv();
       if(typeof window.print!=='function'){
@@ -2715,6 +2971,40 @@ button{cursor:pointer;border:none;background:none;padding:0;}
           }
         }
       },320);
+    }
+
+    function handlePrintWithRewardedAd(btnId,preparePrintFn,fallbackPngBtnId){
+      var btn=byId(btnId),origHtml=btn?btn.innerHTML:'';
+      if(btn&&!AdManager.isBusy()){
+        btn.disabled=true;
+        btn.textContent='Opening...';
+      }
+      function restoreBtn(){
+        if(btn){
+          btn.disabled=false;
+          btn.innerHTML=origHtml||(svgIcon('print',15)+' '+esc(tr('printPdf')));
+        }
+      }
+      function runExport(){
+        restoreBtn();
+        preparePrintFn(function(){
+          invokeSafePrint(function(){
+            var dl=byId(fallbackPngBtnId);if(dl)dl.click();
+          });
+        });
+      }
+      AdManager.triggerRewardedAd(
+        'pdf_export',
+        function(){runExport();},
+        function(info){
+          restoreBtn();
+          if(info&&info.reason==='closed_before_reward'){
+            showToast('Ad closed before reward — watch full ad for Print / PDF, or use Save PNG.');
+            return;
+          }
+          runExport();
+        }
+      );
     }
 
     function buildSlipQRText(appt,note){
@@ -2760,11 +3050,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
     onEl('slipApptSelect','change',function(e){selectedSlipApptId=e.target.value;userClearedSlipAppt=!selectedSlipApptId;var ln=selectedSlipApptId?state.notes.find(function(n){return n.apptId&&n.apptId===selectedSlipApptId;}):null;selectedSlipNoteId=ln?ln.id:'';userPickedSlipNote=false;byId('slipNoteSelect').value=selectedSlipNoteId;renderSlipPaper();});
     onEl('slipNoteSelect','change',function(e){selectedSlipNoteId=e.target.value;userPickedSlipNote=true;renderSlipPaper();});
     onEl('printPdfBtn','click',function(){
-      runAfterAdAndFocus(function(){
-        invokeSafePrint(function(){
-          var btn=byId('downloadSlipImgBtn');if(btn)btn.click();
-        });
-      });
+      handlePrintWithRewardedAd('printPdfBtn',function(done){done();},'downloadSlipImgBtn');
     });
 
     function buildSlipPngCanvas(cb){
@@ -3112,6 +3398,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
         if(cached&&cached.complete&&cached.naturalWidth>0){
           drawWithLogo(cached);
         }else{
+          if(Object.keys(vcLogoImgCache).length>12)vcLogoImgCache={};
           var im=new Image();
           im.onload=function(){vcLogoImgCache[ld]=im;drawWithLogo(im);};
           im.onerror=function(){drawWithLogo(null);};
@@ -3195,13 +3482,9 @@ button{cursor:pointer;border:none;background:none;padding:0;}
       },3);
     });
     onEl('vcPrintBtn','click',function(){
-      runAfterAdAndFocus(function(){
-        renderVisitingCardCanvas(byId('vcPreviewCanvas'),function(){
-          invokeSafePrint(function(){
-            var btn=byId('vcDownloadBtn');if(btn)btn.click();
-          });
-        },2);
-      });
+      handlePrintWithRewardedAd('vcPrintBtn',function(done){
+        renderVisitingCardCanvas(byId('vcPreviewCanvas'),done,2);
+      },'vcDownloadBtn');
     });
     onEl('vcShareBtn','click',function(){
       var vc=state.visitingCard,txt=(vc.kendra||state.profile.kendraName||'Digyojan Notes')+'\n'+(vc.name||state.profile.name||'')+(vc.title?' — '+vc.title:'')+(vc.phone?'\nPhone: '+vc.phone:'')+(vc.services?'\nServices: '+vc.services:'');
@@ -3293,6 +3576,12 @@ button{cursor:pointer;border:none;background:none;padding:0;}
     onEl('openTermsBtn','click',function(){openInfoDocModal('terms');});
     onEl('openAboutBtn','click',function(){openInfoDocModal('about');});
 
+    function updateAdMobStatusDisplay(){
+      var asr=byId('admobStatusRow');
+      if(asr)asr.textContent='AdMob Status: '+AdManager.getStatus()+' • Test Rewarded ID: '+AdManager.CONFIG.REWARDED_AD_UNIT_ID;
+    }
+    window.addEventListener('digyojan:ad-status',updateAdMobStatusDisplay);
+
     function renderAccountsPane(){
       var ta=0,tr2=0,tb=0;state.appointments.forEach(function(a){var f=Number(a.dakshina||0),v=Number(a.advance||0);ta+=f;tr2+=v;tb+=Math.max(0,f-v);});
       byId('acctSummaryStats').innerHTML='<div class="stat-tile"><div class="stat-val">Rs. '+ta+'</div><div class="stat-lbl">Agreed</div></div><div class="stat-tile"><div class="stat-val" style="color:var(--success);">Rs. '+tr2+'</div><div class="stat-lbl">Received</div></div><div class="stat-tile"><div class="stat-val" style="color:var(--accent);">Rs. '+tb+'</div><div class="stat-lbl">Pending</div></div>';
@@ -3326,6 +3615,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
         if(ta)ta.innerHTML=svgIcon('chevRight',16);
         if(ai)ai.innerHTML=svgIcon('info',17);
         if(aa)aa.innerHTML=svgIcon('chevRight',16);
+        updateAdMobStatusDisplay();
         return;
       }
       byId('profLogoPreview').innerHTML=renderActiveLogoMarkup(64);
@@ -3371,8 +3661,12 @@ button{cursor:pointer;border:none;background:none;padding:0;}
         if(state.profile.logoMode==='generated')state.profile.customLogoData=generateKendraLogoDataURL(state.profile.kendraName,state.profile.symbolKey,state.profile.brandColor,state.profile.genVariant,state.profile.logoSubtitle,state.profile.logoTag);
         profileEditUnlocked=false;saveState();renderAll();showToast('Profile saved & locked');
       }
-      if(isEditingExisting)AdManager.triggerRewardedAd('profile_edit_save',commitProfileEdit);
-      else commitProfileEdit();
+      if(isEditingExisting){
+        AdManager.triggerRewardedAd('profile_edit_save',commitProfileEdit,function(info){
+          if(info&&info.reason==='closed_before_reward')showToast('Ad closed before reward — tap Save & Lock again to confirm.');
+          else commitProfileEdit();
+        });
+      }else commitProfileEdit();
     });
     onEl('toggleWakeLockBtn','click',function(){if(!state.settings.wakeLock&&!('wakeLock' in navigator)){showToast('Wake Lock not supported');return;}state.settings.wakeLock=!state.settings.wakeLock;saveState();syncWakeLock();renderProfileView();showToast(state.settings.wakeLock?'Screen will stay awake':'Wake Lock off');});
     onEl('toggleVibrationBtn','click',function(){state.settings.vibration=!state.settings.vibration;saveState();if(state.settings.vibration)triggerHaptic(20);renderProfileView();});
@@ -3382,8 +3676,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
         var jsonStr=JSON.stringify(state,null,2);
         var fname='digyojan-notes-backup-'+todayISO()+'.json';
         if(isCapacitorNative()&&getCapPlugin('Filesystem')){
-          var b64=btoa(unescape(encodeURIComponent(jsonStr)));
-          saveOrShareFile(fname,'data:application/json;base64,'+b64,'application/json','Digyojan Notes Backup','Digyojan Notes JSON Backup');
+          saveOrShareFile(fname,'','application/json','Digyojan Notes Backup','Digyojan Notes JSON Backup',jsonStr);
           return;
         }
         if(!window.Blob||!window.URL){showToast('Export not supported');return;}
