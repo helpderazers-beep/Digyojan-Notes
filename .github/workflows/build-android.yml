@@ -144,7 +144,7 @@ jobs:
           fi
           test -s www/index.html
 
-      - name: Install Capacitor 8 and initialize Android project
+      - name: Install Capacitor 8, AdMob plugin, and initialize Android project
         run: |
           set -e
           if [ ! -f "package.json" ]; then
@@ -163,14 +163,20 @@ jobs:
             @capacitor/android@^8 \
             @capacitor/app@^8 \
             @capacitor/filesystem@^8 \
-            @capacitor/share@^8
+            @capacitor/share@^8 \
+            @capacitor-community/admob@^8
 
           if [ ! -f "capacitor.config.json" ] && [ ! -f "capacitor.config.ts" ]; then
             cat > capacitor.config.json << 'EOF'
           {
             "appId": "com.digyojan.notes",
             "appName": "Digyojan Notes",
-            "webDir": "www"
+            "webDir": "www",
+            "plugins": {
+              "AdMob": {
+                "initializeForTesting": true
+              }
+            }
           }
           EOF
           fi
@@ -184,18 +190,25 @@ jobs:
           const p = 'android/app/src/main/AndroidManifest.xml';
           if (fs.existsSync(p)) {
             let xml = fs.readFileSync(p, 'utf8');
-            const tags = [
+
+            const permTags = [
               ['android.permission.CAMERA', '<uses-permission android:name="android.permission.CAMERA" />'],
               ['android.permission.RECORD_AUDIO', '<uses-permission android:name="android.permission.RECORD_AUDIO" />'],
               ['android.permission.MODIFY_AUDIO_SETTINGS', '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />'],
               ['android.hardware.camera', '<uses-feature android:name="android.hardware.camera" android:required="false" />'],
               ['android.hardware.microphone', '<uses-feature android:name="android.hardware.microphone" android:required="false" />']
             ];
-            const toAdd = tags.filter(([key]) => !xml.includes(key)).map(([, tag]) => tag);
-            if (toAdd.length && xml.includes('<application')) {
-              xml = xml.replace('<application', toAdd.join('\n    ') + '\n    <application');
-              fs.writeFileSync(p, xml, 'utf8');
+            const toAddPerms = permTags.filter(([key]) => !xml.includes(key)).map(([, tag]) => tag);
+            if (toAddPerms.length && xml.includes('<application')) {
+              xml = xml.replace('<application', toAddPerms.join('\n    ') + '\n    <application');
             }
+
+            const admobMeta = '<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3940256099942544~3347511713"/>';
+            if (!xml.includes('com.google.android.gms.ads.APPLICATION_ID') && /<application\b[^>]*>/.test(xml)) {
+              xml = xml.replace(/(<application\b[^>]*>)/, `$1\n        ${admobMeta}`);
+            }
+
+            fs.writeFileSync(p, xml, 'utf8');
           }
           EOF
 
