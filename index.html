@@ -2940,37 +2940,94 @@ button{cursor:pointer;border:none;background:none;padding:0;}
     });
     onEl('japCustomCancelBtn','click',function(){byId('modalJapCustom').classList.add('hidden');});
     onEl('japCustomSaveBtn','click',function(){var v=Math.max(1,Math.min(100000,parseInt(byId('japCustomInput').value,10)||108));byId('modalJapCustom').classList.add('hidden');applyNewJapTarget(v);});
+  /* 15. SLIP, QR SCANNER, PNG & OFFLINE PDF EXPORT */
+    function buildPdfBytesFromCanvas(canvas){
+      if(!canvas||!canvas.width||!canvas.height)throw new Error('Empty canvas');
+      var dataUrl=canvas.toDataURL('image/jpeg',0.95);
+      if(!dataUrl||dataUrl.indexOf('data:image/jpeg')!==0)throw new Error('JPEG encode failed');
+      var b64=dataUrl.split(',')[1]||'';
+      var binStr=atob(b64),jpgBytes=new Uint8Array(binStr.length);
+      for(var i=0;i<binStr.length;i++)jpgBytes[i]=binStr.charCodeAt(i);
 
-    /* 15. SLIP, QR SCANNER, PNG & SAFE ADMOB PRINT / PDF */
-    function invokeSafePrint(fallbackPngAction){
-      var inWv=isWebViewEnv();
-      if(typeof window.print!=='function'){
-        showToast('Print / PDF unavailable here — use Save PNG or Share.');
-        if(fallbackPngAction)openConfirm('Print / PDF Unavailable','Direct printing is not supported in this WebView. Save a high-resolution PNG image instead?','Save PNG',fallbackPngAction);
-        return;
+      var pageW=595.28,pageH=841.89,margin=28,maxW=pageW-margin*2,maxH=pageH-margin*2;
+      var ratio=Math.min(maxW/canvas.width,maxH/canvas.height);
+      var wPt=canvas.width*ratio,hPt=canvas.height*ratio;
+      var drawW=wPt.toFixed(2),drawH=hPt.toFixed(2);
+      var drawX=((pageW-wPt)/2).toFixed(2);
+      var isCompactCard=hPt<(maxH*0.62);
+      var drawY=(isCompactCard?((pageH-hPt)/2):(pageH-margin-hPt)).toFixed(2);
+
+      var chunks=[],totalLen=0,offsets=[];
+      function pushBytes(arr){chunks.push(arr);totalLen+=arr.length;}
+      function pushAscii(str){
+        var a=new Uint8Array(str.length);
+        for(var k=0;k<str.length;k++)a[k]=str.charCodeAt(k)&0xFF;
+        pushBytes(a);
       }
-      var firedSignal=false;
-      function markSignal(){firedSignal=true;}
-      window.addEventListener('beforeprint',markSignal);
-      window.addEventListener('blur',markSignal);
-      var t0=Date.now(),threw=false;
+
+      pushBytes(new Uint8Array([0x25,0x50,0x44,0x46,0x2D,0x31,0x2E,0x34,0x0A,0x25,0xE2,0xE3,0xCF,0xD3,0x0A]));
+      offsets[1]=totalLen;
+      pushAscii('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+      offsets[2]=totalLen;
+      pushAscii('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+      offsets[3]=totalLen;
+      pushAscii('3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /ProcSet [/PDF /ImageC] /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n');
+      offsets[4]=totalLen;
+      pushAscii('4 0 obj\n<< /Type /XObject /Subtype /Image /Width '+canvas.width+' /Height '+canvas.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpgBytes.length+' >>\nstream\n');
+      pushBytes(jpgBytes);
+      pushAscii('\nendstream\nendobj\n');
+
+      var content='q\n'+drawW+' 0 0 '+drawH+' '+drawX+' '+drawY+' cm\n/Im0 Do\nQ\n';
+      offsets[5]=totalLen;
+      pushAscii('5 0 obj\n<< /Length '+content.length+' >>\nstream\n'+content+'endstream\nendobj\n');
+
+      var xrefOffset=totalLen;
+      pushAscii('xref\n0 6\n0000000000 65535 f \n');
+      for(var idx=1;idx<=5;idx++){
+        var os=String(offsets[idx]);
+        while(os.length<10)os='0'+os;
+        pushAscii(os+' 00000 n \n');
+      }
+      pushAscii('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xrefOffset+'\n%%EOF\n');
+
+      var out=new Uint8Array(totalLen),pos=0;
+      for(var c=0;c<chunks.length;c++){out.set(chunks[c],pos);pos+=chunks[c].length;}
+      return out;
+    }
+
+    function exportCanvasAsPdf(canvas,filename,shareTitle,shareText,fallbackPngBtnId){
       try{
-        window.print();
-      }catch(err){
-        threw=true;
-      }
-      var elapsed=Date.now()-t0;
-      setTimeout(function(){
-        window.removeEventListener('beforeprint',markSignal);
-        window.removeEventListener('blur',markSignal);
-        var focusStillHere=(typeof document.hasFocus==='function')?document.hasFocus():true;
-        if(threw||(inWv&&!firedSignal&&elapsed<60&&focusStillHere)){
-          showToast('Print / PDF blocked in WebView — use Save PNG or Share.');
-          if(fallbackPngAction){
-            openConfirm('Print / PDF Unavailable','Your device WebView could not open the Print dialog. Would you like to save a crisp PNG image instead?','Save PNG',fallbackPngAction);
+        var pdfBytes=buildPdfBytesFromCanvas(canvas);
+        if(isCapacitorNative()){
+          var fs=getCapPlugin('Filesystem'),capShare=getCapPlugin('Share');
+          if(fs&&typeof fs.writeFile==='function'){
+            var bin='';
+            for(var i=0;i<pdfBytes.length;i+=4096){
+              bin+=String.fromCharCode.apply(null,pdfBytes.subarray(i,i+4096));
+            }
+            var pdfB64=btoa(bin);
+            fs.writeFile({path:filename,data:pdfB64,directory:'CACHE'}).then(function(res){
+              if(capShare&&typeof capShare.share==='function'&&res&&res.uri){
+                showToast('PDF ready: '+filename);
+                capShare.share({title:shareTitle||filename,text:shareText||'',url:res.uri,dialogTitle:shareTitle||filename}).catch(function(){});
+                return;
+              }
+              showToast('PDF saved in cache: '+filename);
+            }).catch(function(){
+              showToast('Could not write PDF — saving PNG instead');
+              var fb=fallbackPngBtnId?byId(fallbackPngBtnId):null;if(fb)fb.click();
+            });
+            return;
           }
         }
-      },320);
+        var blob=new Blob([pdfBytes],{type:'application/pdf'}),url=URL.createObjectURL(blob);
+        triggerBrowserDownload(filename,url);
+        setTimeout(function(){URL.revokeObjectURL(url);},2000);
+        showToast('PDF exported: '+filename);
+      }catch(err){
+        showToast('PDF export failed — saving PNG instead');
+        var fb2=fallbackPngBtnId?byId(fallbackPngBtnId):null;if(fb2)fb2.click();
+      }
     }
 
     function handlePrintWithRewardedAd(btnId,preparePrintFn,fallbackPngBtnId){
@@ -2987,10 +3044,19 @@ button{cursor:pointer;border:none;background:none;padding:0;}
       }
       function runExport(){
         restoreBtn();
-        preparePrintFn(function(){
-          invokeSafePrint(function(){
-            var dl=byId(fallbackPngBtnId);if(dl)dl.click();
-          });
+        if(typeof preparePrintFn==='function'&&preparePrintFn.length===0){
+          preparePrintFn();
+          return;
+        }
+        if(btnId==='vcPrintBtn'){
+          var offCv=document.createElement('canvas');
+          renderVisitingCardCanvas(offCv,function(cv){
+            exportCanvasAsPdf(cv,'digyojan-visiting-card-'+todayISO()+'.pdf','Pandit Visiting Card PDF','Digyojan Notes Visiting Card PDF',fallbackPngBtnId||'vcDownloadBtn');
+          },3);
+          return;
+        }
+        buildSlipPngCanvas(function(cv){
+          exportCanvasAsPdf(cv,'digyojan-slip-'+todayISO()+'.pdf','Sewa Slip PDF','Digyojan Notes Sewa Slip PDF',fallbackPngBtnId||'downloadSlipImgBtn');
         });
       }
       AdManager.triggerRewardedAd(
@@ -2999,7 +3065,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
         function(info){
           restoreBtn();
           if(info&&info.reason==='closed_before_reward'){
-            showToast('Ad closed before reward — watch full ad for Print / PDF, or use Save PNG.');
+            showToast('Ad closed before reward — watch full ad for PDF, or use Save PNG.');
             return;
           }
           runExport();
@@ -3012,8 +3078,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
       if(appt)return 'DN|'+sn+'|'+truncateUtf8Safe(appt.yajman||'',26)+'|'+truncateUtf8Safe(appt.puja||'',26)+'|'+(appt.date||'')+'|'+Number(appt.dakshina||0)+'|'+Number(appt.advance||0);
       if(note)return 'DN|'+sn+'|NOTE|'+truncateUtf8Safe(note.title||'',48);
       return 'DN|'+sn+'|GENERAL|'+todayISO();
-    }
-    function renderSlipView(){
+    }  function renderSlipView(){
       byId('slipHeading').textContent=tr('slipHeading');byId('slipSubHeading').textContent=tr('slipSub');
       byId('slipQrScanBtn').innerHTML=svgIcon('qrScan',19);byId('slipQrScanBtn').classList.toggle('hidden',slipSubTab!=='sewa');
       byId('segSlipSewaBtn').innerHTML=svgIcon('slip',15)+' '+esc(tr('segSlipSewa'));byId('segSlipCardBtn').innerHTML=svgIcon('card',15)+' '+esc(tr('segSlipCard'));
