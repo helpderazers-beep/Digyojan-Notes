@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -17,7 +18,7 @@
   --font-sans:"Noto Sans Devanagari","Kohinoor Devanagari","Noto Sans Tamil","Noto Sans Gujarati","Noto Sans Gurmukhi",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
 }
 *,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
-html,body{margin:0;padding:0;width:100%;min-height:100%;font-family:var(--font-sans);background:var(--bg-outer);color:var(--ink);-webkit-font-smoothing:antialiased;overflow-x:clip;}
+html,body{margin:0;padding:0;width:100%;min-height:100%;font-family:var(--font-sans);background:var(--bg-outer);color:var(--ink);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:clip;}
 button,input,textarea,select{font-family:inherit;font-size:inherit;color:inherit;}
 button{cursor:pointer;border:none;background:none;padding:0;}
 .app-frame{width:100%;max-width:min(100%,900px);min-height:100dvh;margin:0 auto;background:var(--bg-canvas);position:relative;display:flex;flex-direction:column;box-shadow:0 0 48px rgba(24,29,44,.08);overflow-x:clip;}
@@ -58,7 +59,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
 @keyframes cardEnter{from{opacity:0;transform:translateY(10px) scale(.985);}to{opacity:1;transform:translateY(0) scale(1);}}
 
 /* Apple-style Swagtam Overlay */
-.welcome-overlay{position:fixed;inset:0;max-width:min(100%,900px);margin:0 auto;z-index:100;background:radial-gradient(circle at 50% 38%,#FFF 0%,#F8F7FC 52%,#EFEBFD 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 24px;text-align:center;transition:opacity .48s var(--ease),transform .48s var(--ease);}
+.welcome-overlay{position:fixed;inset:0;max-width:min(100%,900px);margin:0 auto;z-index:100;background:radial-gradient(circle at 50% 38%,#FFF 0%,#F8F7FC 52%,#EFEBFD 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(28px + env(safe-area-inset-top)) 24px calc(28px + env(safe-area-inset-bottom));text-align:center;transition:opacity .48s var(--ease),transform .48s var(--ease);}
 .welcome-overlay.leaving{opacity:0;transform:scale(1.018);pointer-events:none;}
 .welcome-glow-wrap{position:relative;width:132px;height:132px;display:flex;align-items:center;justify-content:center;margin-bottom:22px;}
 .welcome-halo{position:absolute;inset:-12px;border-radius:36px;background:radial-gradient(circle,rgba(108,92,231,.22) 0%,rgba(108,92,231,0) 70%);opacity:0;animation:haloPulse 2.8s var(--ease) .1s forwards;}
@@ -77,7 +78,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
 @keyframes appleCaptionIn{to{opacity:1;transform:translateY(0);}}
 
 /* Onboarding & Logo Studio */
-.onboarding{flex:1;display:flex;flex-direction:column;padding:18px 18px 26px;animation:fadeUp .4s var(--ease);}
+.onboarding{flex:1;display:flex;flex-direction:column;padding:calc(18px + env(safe-area-inset-top)) 18px calc(26px + env(safe-area-inset-bottom));animation:fadeUp .4s var(--ease);}
 .onboarding-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
 .step-dots{display:flex;gap:6px;align-items:center;}
 .step-dot{width:8px;height:8px;border-radius:99px;background:var(--border);transition:all .3s var(--ease);}
@@ -86,6 +87,9 @@ button{cursor:pointer;border:none;background:none;padding:0;}
 .onboarding-step{animation:fadeUp .32s var(--ease);}
 .logo-hero{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:20px;}
 .logo-badge-lg{width:92px;height:92px;margin-bottom:12px;filter:drop-shadow(0 10px 22px rgba(108,92,231,.14));}
+.ob-tc-note{margin:8px auto 0;font-size:11.5px;line-height:1.45;color:var(--muted-light);max-width:310px;}
+.tc-inline-link{display:inline;color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:2px;font-size:inherit;padding:2px 3px;border-radius:4px;}
+.tc-inline-link:active{background:var(--accent-soft);}
 .studio-mode-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin-bottom:12px;}
 .studio-mode-grid .choice-pill:nth-child(1),.studio-mode-grid .choice-pill:nth-child(2),.studio-mode-grid .choice-pill:nth-child(3){grid-column:span 2;}
 .studio-mode-grid .choice-pill:nth-child(4),.studio-mode-grid .choice-pill:nth-child(5){grid-column:span 3;}
@@ -105,8 +109,8 @@ button{cursor:pointer;border:none;background:none;padding:0;}
 .guide-item{display:flex;align-items:flex-start;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;}
 .guide-icon{width:40px;height:40px;border-radius:11px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
 
-/* Sleek Classical App-Themed Top Header */
-.app-header{position:sticky;top:0;z-index:30;background:linear-gradient(180deg,rgba(255,255,255,.97) 0%,rgba(248,247,252,.94) 100%);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--accent-border);box-shadow:0 4px 18px rgba(108,92,231,.08);padding:13px 16px 11px;display:flex;align-items:center;justify-content:space-between;gap:10px;overflow:hidden;}
+/* Sleek Classical App-Themed Top Header (Crisp, No Softening Blur) */
+.app-header{position:sticky;top:0;z-index:30;background:linear-gradient(180deg,#FFFFFF 0%,rgba(248,247,252,.99) 100%);border-bottom:1px solid var(--accent-border);box-shadow:0 4px 16px rgba(108,92,231,.07);padding:calc(13px + env(safe-area-inset-top)) 16px 11px;display:flex;align-items:center;justify-content:space-between;gap:10px;overflow:hidden;}
 .header-shimmer-bar{position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#6C5CE7 0%,#D97706 33%,#9A8EF8 66%,#6C5CE7 100%);background-size:200% 100%;animation:headerShimmer 7s linear infinite;}
 @keyframes headerShimmer{0%{background-position:0% 50%;}100%{background-position:200% 50%;}}
 .brand-cluster{display:flex;align-items:center;gap:11px;min-width:0;cursor:pointer;padding:2px 6px 2px 2px;border-radius:14px;transition:background-color .22s var(--ease),transform .18s var(--ease);}
@@ -124,7 +128,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
 .lang-pill:active{transform:scale(.95);border-color:var(--accent);}
 
 /* Main Content & GPU Swipe Transitions */
-.main-content{flex:1;padding:16px 16px 96px;overflow-x:clip;}
+.main-content{flex:1;padding:16px 16px calc(108px + env(safe-area-inset-bottom));overflow-x:clip;}
 .view-section{animation:viewEnter .24s var(--ease);will-change:transform,opacity;}
 .view-section.swipe-in-right{animation:swipeFromRight .24s var(--ease) both;}
 .view-section.swipe-in-left{animation:swipeFromLeft .24s var(--ease) both;}
@@ -193,7 +197,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
 .jap-pulse-wave{position:absolute;inset:8px;border-radius:50%;border:3px solid var(--accent);opacity:0;pointer-events:none;}
 .jap-pulse-wave.ping{animation:japRipple .45s var(--ease);}
 @keyframes japRipple{0%{transform:scale(.92);opacity:.55;}100%{transform:scale(1.14);opacity:0;}}
-.jap-tap-btn{position:relative;width:204px;height:204px;border-radius:50%;background:radial-gradient(circle at 50% 35%,#FFF 0%,#F3F1FA 100%);box-shadow:0 14px 34px rgba(108,92,231,.16),inset 0 2px 0 #FFF;display:flex;flex-direction:column;align-items:center;justify-content:center;user-select:none;transition:transform .1s var(--ease),box-shadow .12s var(--ease);}
+.jap-tap-btn{position:relative;width:204px;height:204px;border-radius:50%;background:radial-gradient(circle at 50% 35%,#FFF 0%,#F3F1FA 100%);box-shadow:0 14px 34px rgba(108,92,231,.16),inset 0 2px 0 #FFF;display:flex;flex-direction:column;align-items:center;justify-content:center;user-select:none;touch-action:manipulation;transition:transform .1s var(--ease),box-shadow .12s var(--ease);}
 .jap-tap-btn:active{transform:scale(.94);box-shadow:0 6px 18px rgba(108,92,231,.14);}
 .jap-ring-svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);pointer-events:none;}
 .jap-ring-arc{transition:stroke-dashoffset .24s var(--ease);}
@@ -232,6 +236,19 @@ button{cursor:pointer;border:none;background:none;padding:0;}
 .pill-choice{padding:7px 11px;border-radius:99px;border:1.5px solid var(--border);background:var(--surface);font-size:12px;font-weight:600;color:var(--ink-soft);line-height:1.25;max-width:100%;overflow-wrap:anywhere;transition:all .16s var(--ease);}
 .pill-choice.active{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);}
 
+/* Settings Nav Rows & Legal/Info Document */
+.settings-nav-row{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 2px;border-bottom:1px solid var(--border);text-align:left;transition:background-color .16s var(--ease),transform .14s var(--ease);}
+.settings-nav-row:last-child{border-bottom:none;padding-bottom:4px;}
+.settings-nav-row:active{transform:scale(.985);}
+.settings-nav-left{display:flex;align-items:center;gap:11px;min-width:0;flex:1;}
+.settings-nav-icon{width:36px;height:36px;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}
+.settings-nav-arrow{color:var(--muted-light);display:inline-flex;align-items:center;flex-shrink:0;}
+.info-doc-hero{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);padding:14px;margin-bottom:12px;}
+.info-doc-section{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);padding:14px;margin-bottom:10px;}
+.info-doc-section h4{margin:0 0 6px;font-size:14.5px;font-weight:700;color:var(--ink);}
+.info-doc-section p,.info-doc-section li{margin:0;font-size:13.2px;line-height:1.58;color:var(--ink-soft);}
+.info-doc-list{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:5px;}
+
 /* Ad Slots (Collapsed when inactive) */
 .ad-slot{display:none;width:100%;margin:14px 0 4px;border-radius:var(--radius-md);overflow:hidden;background:var(--surface);border:1px solid var(--border);min-height:0;}
 .ad-slot.is-active{display:flex;align-items:center;justify-content:center;min-height:56px;padding:6px;}
@@ -264,15 +281,15 @@ button{cursor:pointer;border:none;background:none;padding:0;}
 .slip-amount-box{background:var(--bg-canvas);border:1px solid var(--border);border-radius:12px;padding:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-bottom:14px;}
 .slip-notes-box{border-top:1px dashed var(--border);padding-top:12px;margin-top:10px;font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word;}
 .slip-footer{margin-top:18px;padding-top:12px;border-top:1px solid var(--border);display:flex;align-items:flex-end;justify-content:space-between;gap:12px;font-size:11.5px;color:var(--muted);}
-.bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:min(100%,900px);background:rgba(255,255,255,.95);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--border);display:grid;grid-template-columns:repeat(6,1fr);padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:40;}
+.bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:min(100%,900px);background:rgba(255,255,255,.99);border-top:1.5px solid var(--border);box-shadow:0 -4px 16px rgba(24,29,44,.05);display:grid;grid-template-columns:repeat(6,1fr);padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:40;}
 .nav-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;border-radius:11px;color:var(--muted);font-size:10px;font-weight:600;transition:transform .16s var(--ease),color .2s var(--ease),background-color .2s var(--ease);}
 .nav-btn:active{transform:scale(.93);}
 .nav-btn.active{color:var(--accent);background:var(--accent-soft);}
-.modal-backdrop{position:fixed;inset:0;background:rgba(24,29,44,.48);backdrop-filter:blur(4px);z-index:80;display:flex;align-items:flex-end;justify-content:center;animation:fadeIn .2s var(--ease);}
+.modal-backdrop{position:fixed;inset:0;background:rgba(24,29,44,.5);z-index:80;display:flex;align-items:flex-end;justify-content:center;animation:fadeIn .2s var(--ease);}
 .modal-sheet{width:100%;max-width:min(100%,900px);max-height:92dvh;background:var(--bg-canvas);border-radius:22px 22px 0 0;display:flex;flex-direction:column;overflow:hidden;animation:slideUp .28s var(--ease);}
 .modal-header{background:var(--surface);padding:16px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
-.modal-body{padding:16px 18px 26px;overflow-y:auto;}
-.toast-wrap{position:fixed;top:16px;left:50%;transform:translateX(-50%);width:calc(100% - 32px);max-width:min(calc(100% - 24px),520px);z-index:120;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:8px;}
+.modal-body{padding:16px 18px calc(26px + env(safe-area-inset-bottom));overflow-y:auto;}
+.toast-wrap{position:fixed;top:calc(16px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:calc(100% - 32px);max-width:min(calc(100% - 24px),520px);z-index:120;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:8px;}
 .toast{background:var(--ink);color:#FFF;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:600;box-shadow:var(--shadow-md);animation:fadeUp .22s var(--ease);}
 .switch-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);}
 .switch-row:last-child{border-bottom:none;padding-bottom:0;}
@@ -294,6 +311,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
 @keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
 @keyframes slideUp{from{transform:translateY(36px);opacity:.7;}to{transform:translateY(0);opacity:1;}}
 @media print{
+  html,body,.app-frame{min-height:0!important;height:auto!important;}
   body{background:#FFF!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   .app-frame{max-width:100%!important;box-shadow:none!important;background:#FFF!important;}
   .app-header,.bottom-nav,.no-print,.modal-backdrop,.toast-wrap,.ad-slot,#onboardingView,#welcomeOverlay{display:none!important;}
@@ -307,14 +325,14 @@ button{cursor:pointer;border:none;background:none;padding:0;}
   .vc-canvas.portrait{max-width:360px!important;max-height:92vh!important;width:auto!important;}
 }
 @media(min-width:640px){
-  .main-content{padding:20px 24px 104px;}
+  .main-content{padding:20px 24px calc(114px + env(safe-area-inset-bottom));}
   .list-stack{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;}
   .list-stack .empty-state{grid-column:1/-1;}
   .notes-grid{grid-template-columns:repeat(3,minmax(0,1fr));}
   .rashi-grid{grid-template-columns:repeat(6,1fr);}
 }
 @media(max-width:360px){
-  .main-content{padding:12px 12px 92px;}
+  .main-content{padding:12px 12px calc(108px + env(safe-area-inset-bottom));}
   .jap-tap-wrap{width:176px;height:176px;}
   .jap-tap-btn{width:168px;height:168px;}
   .jap-count-val{font-size:38px;}
@@ -354,6 +372,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
             <div class="logo-badge-lg" id="obLogoSlot1"></div>
             <h1 class="h1" id="obTitle1">Digyojan Notes</h1>
             <p class="muted" id="obSub1" style="margin-top:6px;max-width:310px;"></p>
+            <p class="ob-tc-note" id="obTcNote">As you continue this page, you agree to our <button type="button" class="tc-inline-link" id="obTcLinkBtn">T&amp;C</button></p>
           </div>
           <div class="card">
             <div class="field">
@@ -649,7 +668,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
                 <button type="button" class="choice-pill" data-prof-lang="pa">ਪੰਜਾਬੀ</button>
               </div>
             </div>
-            <div class="card">
+            <div class="card" style="margin-bottom:12px;">
               <div class="h3" id="profDataTitle" style="margin-bottom:10px;"></div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
                 <button type="button" class="btn btn-secondary btn-sm" id="exportDataBtn"></button>
@@ -661,6 +680,29 @@ button{cursor:pointer;border:none;background:none;padding:0;}
                 <button type="button" class="btn btn-soft btn-sm" id="replayGuideBtn"></button>
               </div>
               <button type="button" class="btn btn-danger-soft btn-sm btn-block" id="resetDataBtn"></button>
+            </div>
+            <div class="card" style="margin-bottom:12px;">
+              <div class="h3" id="setLegalTitle" style="margin-bottom:6px;">App Info &amp; Legal</div>
+              <button type="button" class="settings-nav-row" id="openTermsBtn">
+                <span class="settings-nav-left">
+                  <span class="settings-nav-icon" id="setTermsIcon"></span>
+                  <span>
+                    <span class="h3" style="font-size:14px;display:block;" id="setTermsLabel">Terms &amp; Conditions</span>
+                    <span class="muted small" id="setTermsSub">Usage terms, local storage &amp; user responsibility</span>
+                  </span>
+                </span>
+                <span class="settings-nav-arrow" id="setTermsArrow"></span>
+              </button>
+              <button type="button" class="settings-nav-row" id="openAboutBtn">
+                <span class="settings-nav-left">
+                  <span class="settings-nav-icon" id="setAboutIcon"></span>
+                  <span>
+                    <span class="h3" style="font-size:14px;display:block;" id="setAboutLabel">About Us</span>
+                    <span class="muted small" id="setAboutSub">About Digyojan Notes &amp; offline design</span>
+                  </span>
+                </span>
+                <span class="settings-nav-arrow" id="setAboutArrow"></span>
+              </button>
             </div>
             <div class="ad-slot" id="adSlotSettings" data-ad-slot="settings_bottom" aria-hidden="true"></div>
           </div>
@@ -824,8 +866,19 @@ button{cursor:pointer;border:none;background:none;padding:0;}
     </div>
   </div>
 
+  <!-- MODAL: TERMS & CONDITIONS / ABOUT US -->
+  <div class="modal-backdrop hidden" id="modalInfoDoc" role="dialog" aria-modal="true" aria-labelledby="infoDocTitle" style="z-index:88;">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 class="h2" id="infoDocTitle"></h3>
+        <button type="button" class="icon-btn ghost" id="closeInfoDocBtn" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="infoDocBody"></div>
+    </div>
+  </div>
+
   <!-- MODAL: CONFIRM -->
-  <div class="modal-backdrop hidden" id="modalConfirm" style="align-items:center;padding:20px;">
+  <div class="modal-backdrop hidden" id="modalConfirm" style="align-items:center;padding:20px;z-index:95;">
     <div class="card" style="width:100%;max-width:360px;padding:20px;border-radius:20px;animation:fadeUp .2s var(--ease);">
       <h3 class="h2" id="confirmTitle" style="margin-bottom:6px;"></h3>
       <p class="muted" id="confirmMessage" style="margin:0 0 18px;"></p>
@@ -842,6 +895,13 @@ button{cursor:pointer;border:none;background:none;padding:0;}
     function onEl(id,evt,fn){var el=byId(id);if(el)el.addEventListener(evt,fn);return el;}
     function isCapacitorNative(){
       try{return !!(window.Capacitor&&((typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform())||window.Capacitor.isNative));}catch(e){return false;}
+    }
+    function isWebViewEnv(){
+      try{
+        if(isCapacitorNative()||window.AndroidAds||window.DigyojanAdBridge)return true;
+        var ua=navigator.userAgent||'';
+        return /;\s*wv\)/i.test(ua);
+      }catch(e){return false;}
     }
     function getCapPlugin(name){
       try{return(window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins[name])||null;}catch(e){return null;}
@@ -1098,7 +1158,9 @@ button{cursor:pointer;border:none;background:none;padding:0;}
         wallet:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M16 12h2"/><path d="M2 10h20"/>',
         settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
         lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
-        bell:'<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>'
+        bell:'<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+        info:'<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
+        shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'
       };
       return '<svg '+b+'>'+(p[name]||'')+'</svg>';
     }
@@ -1175,14 +1237,11 @@ button{cursor:pointer;border:none;background:none;padding:0;}
       ctx.save();ctx.translate(x,y);ctx.scale(size/120,size/120);
       var grd=ctx.createLinearGradient(0,0,120,120);grd.addColorStop(0,'#FFFFFF');grd.addColorStop(1,'#F3F1FB');
       ctx.fillStyle=grd;ctx.fillRect(0,0,120,120);
-      /* Faceted D */
       ctx.beginPath();ctx.moveTo(22,25);ctx.lineTo(40,25);ctx.bezierCurveTo(55,25,63,34,63,50);ctx.bezierCurveTo(63,66,55,75,40,75);ctx.lineTo(22,75);ctx.closePath();
       ctx.moveTo(32,35);ctx.lineTo(32,65);ctx.lineTo(40,65);ctx.bezierCurveTo(48,65,52,60,52,50);ctx.bezierCurveTo(52,40,48,35,40,35);ctx.closePath();
       ctx.fillStyle='#181D2C';ctx.fill('evenodd');
-      /* Geometric Y */
       ctx.beginPath();ctx.moveTo(62,25);ctx.lineTo(73.5,25);ctx.lineTo(82.5,44);ctx.lineTo(91.5,25);ctx.lineTo(103,25);ctx.lineTo(88,53);ctx.lineTo(88,75);ctx.lineTo(77,75);ctx.lineTo(77,53);ctx.closePath();
       ctx.fillStyle='#6C5CE7';ctx.fill();
-      /* Smile Arc */
       var sGrd=ctx.createLinearGradient(31,86,94,86);sGrd.addColorStop(0,'#181D2C');sGrd.addColorStop(.5,'#6C5CE7');sGrd.addColorStop(1,'#9A8EF8');
       ctx.strokeStyle=sGrd;ctx.lineWidth=5.4;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(31,86);ctx.quadraticCurveTo(62.5,101,94,86);ctx.stroke();
       ctx.restore();
@@ -1328,7 +1387,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
     }
     if(window.requestAnimationFrame)requestAnimationFrame(animateDYLogos);
 
-    /* 3B. OFFLINE QR ENCODER (V1-V5) */
+    /* 3B. OFFLINE QR ENCODER (V1-V5, High-DPI Crisp) */
     var QR_EXP=new Array(512),QR_LOG=new Array(256);
     (function(){var x=1;for(var i=0;i<255;i++){QR_EXP[i]=x;QR_LOG[x]=i;x<<=1;if(x&0x100)x^=0x11D;}for(var j=255;j<512;j++)QR_EXP[j]=QR_EXP[j-255];})();
     function gfMul(a,b){return(a===0||b===0)?0:QR_EXP[QR_LOG[a]+QR_LOG[b]];}
@@ -1385,18 +1444,24 @@ button{cursor:pointer;border:none;background:none;padding:0;}
       }
       return bestG;
     }
-    function drawQRToCanvas(canvas,text,sizePx){
+    function drawQRToCanvas(canvas,text,sizePx,cssSize){
       if(!canvas)return;
       try{
-        var mat=createQRMatrix(text),N=mat.length,q=2,tot=N+q*2;canvas.width=sizePx;canvas.height=sizePx;
+        var mat=createQRMatrix(text),N=mat.length,q=2,tot=N+q*2;
+        var dpr=cssSize?Math.min(Math.max(window.devicePixelRatio||1,2),3):1;
+        var px=Math.round(sizePx*dpr);
+        canvas.width=px;canvas.height=px;
+        if(cssSize){canvas.style.width=sizePx+'px';canvas.style.height=sizePx+'px';}
         var ctx=canvas.getContext('2d');if(!ctx)return;
-        ctx.fillStyle='#FFF';ctx.fillRect(0,0,sizePx,sizePx);
-        var cell=sizePx/tot;ctx.fillStyle='#181D2C';
-        for(var r=0;r<N;r++)for(var c=0;c<N;c++)if(mat[r][c])ctx.fillRect(Math.floor((c+q)*cell),Math.floor((r+q)*cell),Math.ceil(cell),Math.ceil(cell));
+        ctx.imageSmoothingEnabled=false;
+        ctx.fillStyle='#FFF';ctx.fillRect(0,0,px,px);
+        var cell=Math.floor(px/tot),off=Math.floor((px-cell*tot)/2);
+        ctx.fillStyle='#181D2C';
+        for(var r=0;r<N;r++)for(var c=0;c<N;c++)if(mat[r][c])ctx.fillRect(off+(c+q)*cell,off+(r+q)*cell,cell,cell);
       }catch(e){}
     }
 
-    /* 4. MULTILINGUAL DICTIONARY (EN+HI, EN, HI, TAMIL, GUJARATI, PUNJABI) */
+    /* 4. MULTILINGUAL DICTIONARY */
     var LANG_ORDER=['both','en','hi','ta','gu','pa'];
     var LANG_SHORT={both:'EN/हिं',en:'EN',hi:'हिंदी',ta:'தமிழ்',gu:'ગુજ',pa:'ਪੰਜਾਬੀ'};
     var LANG_FULL={both:'EN + हिंदी',en:'English',hi:'हिंदी',ta:'தமிழ் (Tamil)',gu:'ગુજરાતી (Gujarati)',pa:'ਪੰਜਾਬੀ (Punjabi)'};
@@ -1437,7 +1502,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
       guide2T:{en:'Notes, Checklist & Mantras',hi:'नोट्स, सूची और मंत्र',both:'Notes, Checklists & Mantras',ta:'குறிப்புகள், பட்டியல் & மந்திரங்கள்',gu:'નોટ્સ, યાદી અને મંત્રો',pa:'ਨੋਟਸ, ਸੂਚੀ ਅਤੇ ਮੰਤਰ'},
       guide2D:{en:'Write Samagri tick-lists, Pin colored notes, keep Mantra cards & draw sketches.',hi:'सामग्री टिक-लिस्ट, रंगीन नोट्स, मंत्र कार्ड और स्केच बनाएं।',both:'Samagri tick-lists, Keep notes, Mantras & sketches.',ta:'சாமக்ரி பட்டியல், வண்ண குறிப்புகள், மந்திர அட்டைகள் & ஓவியம்.',gu:'સામગ્રી ટિક-લિસ્ટ, રંગીન નોટ્સ, મંત્ર કાર્ડ અને સ્કેચ.',pa:'ਸਮੱਗਰੀ ਟਿੱਕ-ਲਿਸਟ, ਰੰਗੀਨ ਨੋਟਸ, ਮੰਤਰ ਕਾਰਡ ਅਤੇ ਸਕੈਚ।'},
       guide3T:{en:'Jap, Om Dhyan & Visiting Card',hi:'जप, ॐ ध्यान, पर्ची व कार्ड',both:'Jap, Om Sound, Slip & Visiting Card',ta:'ஜபம், ஓம் தியானம் & விசிட்டிங் கார்டு',gu:'જપ, ઓમ ધ્યાન, પર્ચી અને કાર્ડ',pa:'ਜਪ, ਓਮ ਧਿਆਨ, ਪਰਚੀ ਅਤੇ ਕਾਰਡ'},
-      guide3D:{en:'Count 108 beads with Om sound, print PDF slips, or design Visiting Cards.',hi:'ॐ ध्वनि के साथ जप गिनें, PDF पर्ची और विज़िटिंग कार्ड बनाएं।',both:'Jap with Om drone, PDF slips & Visiting Cards.',ta:'ஓம் ஒலியுடன் 108 ஜபம், PDF ரசீது & விசிட்டிங் கார்டு.',gu:'ઓમ નાદ સાથે 108 જપ, PDF પર્ચી અને વિઝિટિંગ કાર્ડ.',pa:'ਓਮ ਧੁਨੀ ਨਾਲ 108 ਜਪ, PDF ਪਰਚੀ ਅਤੇ ਵਿਜ਼ਿਟਿੰਗ ਕਾਰਡ।'},
+      guide3D:{en:'Count 108 beads with Om sound, print PDF slips, or design Visiting Cards.',hi:'ॐ ध्वनि के साथ जप गिनें, PDF पर्ची और विज़िटिंग कार्ड बनाएं।',both:'Jap with Om drone, PDF slips & Visiting Cards.',ta:'ஓம் ஒலியுடன் 108 ஜபம், PDF ரசீது & விசிட்டிங் கார்டு.',gu:'ઓમ નાદ સાથે 108 જપ, PDF પર્ચી અને વિઝિટિંગ કાર્ડ.',pa:'ਓਮ ਧੁਨੀ ਨਾਲ 108 ਜਪ, PDF ਪਰਚੀ ਅਤੇ ਕਾਰਡ।'},
       navAppt:{en:'Sewa',hi:'सेवा',both:'Sewa',ta:'சேவை',gu:'સેવા',pa:'ਸੇਵਾ'},
       navHoro:{en:'Rashifal',hi:'राशिफल',both:'Rashifal',ta:'ராசிபலன்',gu:'રાશિફળ',pa:'ਰਾਸ਼ੀਫਲ'},
       navNotes:{en:'Notes',hi:'नोट्स',both:'Notes',ta:'குறிப்புகள்',gu:'નોટ્સ',pa:'ਨੋਟਸ'},
@@ -1539,7 +1604,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
       phNewChk:{en:'Add checklist item...',hi:'नया आइटम लिखें...',both:'Add item / आइटम लिखें...',ta:'புதிய உருப்படி சேர்...',gu:'નવી આઇટમ લખો...',pa:'ਨਵੀਂ ਆਈਟਮ ਲਿਖੋ...'},
       lblNoteAudio:{en:'Audio Note (Offline Voice Memo)',hi:'ऑडियो नोट (आवाज़ रिकॉर्डिंग)',both:'Audio Note / आवाज़ नोट',ta:'குரல் குறிப்பு (Offline Audio)',gu:'ઓડિયો નોટ (અવાજ રેકોર્ડિંગ)',pa:'ਆਡੀਓ ਨੋਟ (ਆਵਾਜ਼ ਰਿਕਾਰਡਿੰਗ)'},
       lblNoteColor:{en:'Note Card Color',hi:'कार्ड का रंग',both:'Card Color / रंग',ta:'குறிப்பு அட்டை நிறம்',gu:'કાર્ડનો રંગ',pa:'ਕਾਰਡ ਦਾ ਰੰਗ'},
-      lblNoteDoodle:{en:'Attach Doodle / Sketch',hi:'डूडल / चित्र जोड़ें',both:'Doodle / स्केच',ta:'ஓவியம் இணை',gu:'ડૂડલ / ચિત્ર જોડો',pa:'ਡੂਡਲ / ਚਿੱਤਰ ਜੋੜੋ'},
+      lblNoteDoodle:{en:'Attach Doodle / Sketch',hi:'डूडल / चित्र जोड़ें',both:'Doodle / स्केच',ta:'ஓவியம் இணை',gu:'ડૂડલ / ચિત્ર જોડો',pa:'ਡੂਡਲ / ਚਿੱਤਰ ਜੋડો'},
       lblMantraTitle:{en:'Mantra / Stuti Title *',hi:'मंत्र / स्तुति का नाम *',both:'Mantra Title / मंत्र का नाम *',ta:'மந்திரம் / ஸ்துதி தலைப்பு *',gu:'મંત્ર / સ્તુતિનું નામ *',pa:'ਮੰਤਰ / ਸਤੁਤੀ ਦਾ ਨਾਮ *'},
       lblMantraText:{en:'Mantra / Shloka Text *',hi:'मंत्र / श्लोक *',both:'Mantra Text / मंत्र पाठ *',ta:'மந்திரம் / ஸ்லோகம் *',gu:'મંત્ર / શ્લોક *',pa:'ਮੰਤਰ / ਸ਼ਲੋਕ *'},
       lblMantraMeaning:{en:'Simple Meaning / Note (Optional)',hi:'सरल अर्थ / टिप्पणी (वैकल्पिक)',both:'Meaning / सरल अर्थ',ta:'எளிய பொருள் (விருப்பம்)',gu:'સરળ અર્થ / નોંધ (વૈકલ્પિક)',pa:'ਸਰਲ ਅਰਥ / ਟਿੱਪਣੀ (ਵਿਕਲਪਿਕ)'},
@@ -1594,7 +1659,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
       var target=Number(j.target)>0&&isFinite(Number(j.target))?Math.floor(Number(j.target)):108;
       var rounds=Number(j.rounds)>=0&&isFinite(Number(j.rounds))?Math.floor(Number(j.rounds)):0;
       var count=Number(j.count)>=0&&isFinite(Number(j.count))?Math.floor(Number(j.count)):0;
-      var comp=typeof j.completedTotal==='number'&&j.completedTotal>=0&&isFinite(j.completedTotal)?Math.floor(j.completedTotal):rounds*target;
+      var comp=typeof j.completedTotal==='number'&&j.completedTotal>=0&&isFinite(Number(j.completedTotal))?Math.floor(Number(j.completedTotal)):rounds*target;
       while(count>=target){rounds+=1;comp+=target;count-=target;}
       var apptsArr=Array.isArray(rawObj.appointments)?rawObj.appointments.filter(function(a){return a&&typeof a==='object';}).map(function(a){
         var dak=Number(a.dakshina),adv=Number(a.advance);
@@ -1832,7 +1897,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
     if(cropCanvas){
       cropCanvas.addEventListener('pointerdown',function(e){e.preventDefault();try{cropCanvas.setPointerCapture(e.pointerId);}catch(_){}cropState.dragging=true;cropState.startX=e.clientX;cropState.startY=e.clientY;});
       cropCanvas.addEventListener('pointermove',function(e){if(!cropState.dragging)return;e.preventDefault();var r=560/(cropCanvas.clientWidth||280);cropState.offX+=(e.clientX-cropState.startX)*r;cropState.offY+=(e.clientY-cropState.startY)*r;cropState.startX=e.clientX;cropState.startY=e.clientY;clampCropOffsets();drawCropPreview();});
-      function stopCropDrag(){cropState.dragging=false;}cropCanvas.addEventListener('pointerup',stopCropDrag);cropCanvas.addEventListener('pointercancel',stopCropDrag);
+      var stopCropDrag=function(){cropState.dragging=false;};cropCanvas.addEventListener('pointerup',stopCropDrag);cropCanvas.addEventListener('pointercancel',stopCropDrag);
     }
     onEl('cropZoomSlider','input',function(e){cropState.zoom=parseFloat(e.target.value)||1;clampCropOffsets();drawCropPreview();});
     function closeCropModal(){var mc=byId('modalCropper'),inp=byId('studioLogoFileInput');if(mc)mc.classList.add('hidden');if(inp)inp.value='';}
@@ -1844,8 +1909,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
       oc.drawImage(cropState.img,((560-dw)/2+cropState.offX-pad)*f,((560-dh)/2+cropState.offY-pad)*f,dw*f,dh*f);
       var url=out.toDataURL('image/png');closeCropModal();if(cropState.onApply)cropState.onApply(url);
     });
-
-    /* 9. LOGO STUDIO (7 PANDIT FORMATS + FORM CONTROLS) */
+/* 9. LOGO STUDIO (7 PANDIT FORMATS + FORM CONTROLS) */
     var studioCropCallback=null;
     onEl('studioLogoFileInput','change',function(e){
       var file=e.target.files&&e.target.files[0];if(!file)return;
@@ -1916,7 +1980,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
 
       if(vm==='generated'){
         var ki=byId(prefix+'_kendraInput'),si=byId(prefix+'_subInput'),ti=byId(prefix+'_tagInput');
-        function updateGenLive(trimN){
+        var updateGenLive=function(trimN){
           state.profile.logoMode='generated';
           if(ki)state.profile.kendraName=trimN?ki.value.trim():ki.value;
           if(si)state.profile.logoSubtitle=trimN?si.value.trim():si.value;
@@ -1928,7 +1992,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
           if(st)st.textContent=state.profile.kendraName||state.profile.name||'Digyojan Notes';
           if(dk&&prefix==='prof')dk.value=state.profile.kendraName;
           if(onUpdate)onUpdate();
-        }
+        };
         if(ki)ki.addEventListener('input',function(){updateGenLive(false);});
         if(si)si.addEventListener('input',function(){updateGenLive(false);});
         if(ti)ti.addEventListener('input',function(){updateGenLive(false);});
@@ -2053,6 +2117,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
       document.querySelectorAll('[data-ob-lang]').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-ob-lang')===state.profile.lang);});
       if(obStep===2)mountLogoStudio('obLogoStudioMount','ob',null);
     }
+    onEl('obTcLinkBtn','click',function(){openInfoDocModal('terms');});
     onEl('obReplayWelcomeBtn','click',function(){playSwagtamWelcome(function(){renderOnboarding();});});
     onEl('obSkipBtn','click',function(){var inp=byId('obNameInput'),tn=inp?inp.value.trim():'';if(tn)state.profile.name=tn;finishOnboarding();});
     document.querySelectorAll('[data-ob-lang]').forEach(function(b){b.addEventListener('click',function(){state.profile.lang=b.getAttribute('data-ob-lang');saveState();renderOnboarding();});});
@@ -2066,7 +2131,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
     onEl('obBack3','click',function(){obStep=2;renderOnboarding();});
     onEl('obFinishBtn','click',finishOnboarding);
 
-    /* 11. NAVIGATION & GPU SWIPE GESTURE */
+    /* 11. NAVIGATION & STRICT GPU SWIPE GESTURE */
     function getTabEl(t){
       var id=t==='appointments'?'viewAppointments':t==='horoscope'?'viewHoroscope':t==='notes'?'viewNotes':t==='jap'?'viewJap':t==='slip'?'viewSlip':'viewProfile';
       return byId(id);
@@ -2127,7 +2192,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
       }
       function isIgnoredTarget(target){
         if(!target||!target.closest)return true;
-        if(target.closest('canvas,input,textarea,select,option,[contenteditable="true"],.chip-row,.jap-tap-wrap,.crop-canvas,.draw-toolbar'))return true;
+        if(target.closest('canvas,input,textarea,select,option,[contenteditable="true"],.chip-row,.jap-tap-wrap,.crop-canvas,.draw-toolbar,.zoom-slider'))return true;
         if(hasScrollableHorizontalParent(target))return true;
         return false;
       }
@@ -2163,11 +2228,11 @@ button{cursor:pointer;border:none;background:none;padding:0;}
 
       mc.addEventListener('touchmove',function(e){
         if(!tracking||!e.touches||e.touches.length!==1)return;
-        var t=e.touches[0],dx=t.clientX-sx,dy=t.clientY-sy;
+        var t=e.touches[0],dx=t.clientX-sx,dy=t.clientY-sy,adx=Math.abs(dx),ady=Math.abs(dy);
         if(!axis){
-          if(Math.abs(dx)<12&&Math.abs(dy)<12)return;
-          if(Math.abs(dy)>=Math.abs(dx)*0.78){axis='y';tracking=false;return;}
-          axis='x';
+          if(ady>10&&ady>=adx*0.74){axis='y';tracking=false;return;}
+          if(adx>22&&adx>ady*1.35){axis='x';}
+          else return;
         }
         if(axis==='x'){
           curDx=dx;
@@ -2180,9 +2245,9 @@ button{cursor:pointer;border:none;background:none;padding:0;}
         var wasX=(axis==='x'),dx=curDx,dt=Date.now()-st,el=lastTargetEl;
         tracking=false;axis='';curDx=0;lastTargetEl=null;
         if(!wasX)return;
-        var idx=TAB_ORDER.indexOf(currentTab),quick=(dt<280&&Math.abs(dx)>34);
-        if((dx<-56||(quick&&dx<0))&&idx<TAB_ORDER.length-1)switchTab(TAB_ORDER[idx+1],1);
-        else if((dx>56||(quick&&dx>0))&&idx>0)switchTab(TAB_ORDER[idx-1],-1);
+        var idx=TAB_ORDER.indexOf(currentTab),quick=(dt<260&&Math.abs(dx)>42);
+        if((dx<-64||(quick&&dx<0))&&idx<TAB_ORDER.length-1)switchTab(TAB_ORDER[idx+1],1);
+        else if((dx>64||(quick&&dx>0))&&idx>0)switchTab(TAB_ORDER[idx-1],-1);
         else resetDragVisual(el);
       }
       mc.addEventListener('touchend',endSwipe,{passive:true});
@@ -2523,7 +2588,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
           var flt=ctx.createBiquadFilter();flt.type='lowpass';flt.frequency.setValueAtTime(390,ctx.currentTime);flt.Q.setValueAtTime(1.2,ctx.currentTime);
           mg=ctx.createGain();var tv=((state.jap.omVolume||65)/100)*.26;mg.gain.setValueAtTime(.0001,ctx.currentTime);mg.gain.linearRampToValueAtTime(tv,ctx.currentTime+.7);
           flt.connect(mg);mg.connect(ctx.destination);nodes.push(flt,mg);
-          var lfo=ctx.createOscillator(),lg=ctx.createGain();lfo.frequency.setValueAtTime(.12,ctx.currentTime);lg.gain.setValueAtTime(tv*.16,ctx.currentTime);lfo.connect(lg);lg.connect(mg.gain);lfo.start();nodes.push(lfo,lg);
+          var lfo=ctx.createOscillator(),lg=ctx.createGain();lfo.frequency.setValueAtTime(.12,ctx.currentTime);lfo.gain.setValueAtTime(tv*.16,ctx.currentTime);lfo.connect(lg);lg.connect(mg.gain);lfo.start();nodes.push(lfo,lg);
           var md=state.jap.omMode||'classic',pts=md==='tanpura'?[{f:136.1,t:'triangle',g:.45},{f:204.15,t:'sine',g:.26},{f:272.2,t:'sine',g:.2},{f:68.05,t:'sine',g:.25}]:[{f:136.1,t:'sine',g:.52},{f:136.55,t:'sine',g:.34},{f:272.2,t:'triangle',g:.14},{f:68.05,t:'sine',g:.24}];
           pts.forEach(function(p){var o=ctx.createOscillator(),pg=ctx.createGain();o.type=p.t;o.frequency.setValueAtTime(p.f,ctx.currentTime);pg.gain.setValueAtTime(p.g,ctx.currentTime);o.connect(pg);pg.connect(flt);o.start();nodes.push(o,pg);});
           if(md==='bell')bell();playing=true;startTimer();updateOmUI();
@@ -2603,7 +2668,55 @@ button{cursor:pointer;border:none;background:none;padding:0;}
     onEl('japCustomCancelBtn','click',function(){byId('modalJapCustom').classList.add('hidden');});
     onEl('japCustomSaveBtn','click',function(){var v=Math.max(1,Math.min(100000,parseInt(byId('japCustomInput').value,10)||108));byId('modalJapCustom').classList.add('hidden');applyNewJapTarget(v);});
 
-    /* 15. SLIP, QR SCANNER, PNG & PDF */
+    /* 15. SLIP, QR SCANNER, PNG & SAFE PRINT / PDF */
+    function runAfterAdAndFocus(fn){
+      var invokeTime=Date.now();
+      AdManager.triggerRewardedAd('pdf_export',function(){
+        var wasAsync=(Date.now()-invokeTime)>=60;
+        if(!wasAsync){fn();return;}
+        var done=false;
+        function go(){
+          if(done)return;
+          done=true;
+          document.removeEventListener('visibilitychange',onVis);
+          setTimeout(fn,180);
+        }
+        function onVis(){if(document.visibilityState==='visible')go();}
+        if(document.visibilityState==='visible')go();
+        else{document.addEventListener('visibilitychange',onVis);setTimeout(go,650);}
+      });
+    }
+    function invokeSafePrint(fallbackPngAction){
+      var inWv=isWebViewEnv();
+      if(typeof window.print!=='function'){
+        showToast('Print / PDF unavailable here — use Save PNG or Share.');
+        if(fallbackPngAction)openConfirm('Print / PDF Unavailable','Direct printing is not supported in this WebView. Save a high-resolution PNG image instead?','Save PNG',fallbackPngAction);
+        return;
+      }
+      var firedSignal=false;
+      function markSignal(){firedSignal=true;}
+      window.addEventListener('beforeprint',markSignal);
+      window.addEventListener('blur',markSignal);
+      var t0=Date.now(),threw=false;
+      try{
+        window.print();
+      }catch(err){
+        threw=true;
+      }
+      var elapsed=Date.now()-t0;
+      setTimeout(function(){
+        window.removeEventListener('beforeprint',markSignal);
+        window.removeEventListener('blur',markSignal);
+        var focusStillHere=(typeof document.hasFocus==='function')?document.hasFocus():true;
+        if(threw||(inWv&&!firedSignal&&elapsed<60&&focusStillHere)){
+          showToast('Print / PDF blocked in WebView — use Save PNG or Share.');
+          if(fallbackPngAction){
+            openConfirm('Print / PDF Unavailable','Your device WebView could not open the Print dialog. Would you like to save a crisp PNG image instead?','Save PNG',fallbackPngAction);
+          }
+        }
+      },320);
+    }
+
     function buildSlipQRText(appt,note){
       var sn=appt?('DN-'+appt.id.slice(-4).toUpperCase()):('DN-'+formatDateNice(todayISO()).replace(/\//g,''));
       if(appt)return 'DN|'+sn+'|'+truncateUtf8Safe(appt.yajman||'',26)+'|'+truncateUtf8Safe(appt.puja||'',26)+'|'+(appt.date||'')+'|'+Number(appt.dakshina||0)+'|'+Number(appt.advance||0);
@@ -2642,12 +2755,16 @@ button{cursor:pointer;border:none;background:none;padding:0;}
       else html+='<div class="muted" style="padding:10px 0;">Select an appointment above to generate a complete Yajman Sewa Slip, or attach a note/doodle below.</div>';
       if(note){var cl=getSortedChecklistEntries(Array.isArray(note.checklist)?note.checklist:[]);html+='<div class="slip-notes-box"><div style="font-weight:700;margin-bottom:4px;">'+esc(note.title||'Attached Note')+'</div>'+(note.body?'<div>'+esc(note.body)+'</div>':'')+(cl.length?'<div style="margin-top:6px;">'+cl.map(function(p){return '<div style="font-size:12.5px;margin-bottom:2px;">['+(p.item.done?'x':' ')+'] '+esc(p.item.text)+'</div>';}).join('')+'</div>':'')+(note.doodle?'<img src="'+esc(note.doodle)+'" style="max-width:100%;max-height:200px;border:1px solid var(--border);border-radius:8px;margin-top:8px;" alt="Doodle" />':'')+'</div>';}
       html+='<div class="qr-preview-wrap"><canvas class="qr-canvas" id="slipQrCanvas" width="76" height="76"></canvas><div class="small muted"><strong>'+esc(sn)+'</strong><br/>Scan QR to verify or open slip record</div></div><div class="slip-footer"><span>Digyojan Notes</span><span style="border-top:1px solid var(--muted-light);padding-top:3px;min-width:110px;text-align:center;">'+esc(state.profile.name||ht)+'</span></div>';
-      byId('slipPaper').innerHTML=html;drawQRToCanvas(byId('slipQrCanvas'),buildSlipQRText(appt,note),76);
+      byId('slipPaper').innerHTML=html;drawQRToCanvas(byId('slipQrCanvas'),buildSlipQRText(appt,note),76,true);
     }
     onEl('slipApptSelect','change',function(e){selectedSlipApptId=e.target.value;userClearedSlipAppt=!selectedSlipApptId;var ln=selectedSlipApptId?state.notes.find(function(n){return n.apptId&&n.apptId===selectedSlipApptId;}):null;selectedSlipNoteId=ln?ln.id:'';userPickedSlipNote=false;byId('slipNoteSelect').value=selectedSlipNoteId;renderSlipPaper();});
     onEl('slipNoteSelect','change',function(e){selectedSlipNoteId=e.target.value;userPickedSlipNote=true;renderSlipPaper();});
     onEl('printPdfBtn','click',function(){
-      AdManager.triggerRewardedAd('pdf_export',function(){try{window.print();}catch(e){showToast('Print not available on this device');}});
+      runAfterAdAndFocus(function(){
+        invokeSafePrint(function(){
+          var btn=byId('downloadSlipImgBtn');if(btn)btn.click();
+        });
+      });
     });
 
     function buildSlipPngCanvas(cb){
@@ -2742,7 +2859,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
       var im=new Image(),u=URL.createObjectURL(f);im.onload=function(){try{new window.BarcodeDetector({formats:['qr_code']}).detect(im).then(function(cs){URL.revokeObjectURL(u);if(cs&&cs.length>0&&cs[0].rawValue)handleDecodedQrText(cs[0].rawValue);else showToast('No QR code found in image');}).catch(function(){URL.revokeObjectURL(u);showToast('Could not scan image');});}catch(err){URL.revokeObjectURL(u);showToast('Scan unavailable');}};im.src=u;
     });
 
-    /* 15B. VISITING CARD CREATOR (8 FORMATS x 10 COLOR THEMES, RELIABLE LOGO, 3X HIGH-RES PNG) */
+    /* 15B. VISITING CARD CREATOR (8 FORMATS x 10 COLOR THEMES, RELIABLE LOGO, HIGH-RES PNG) */
     var VC_FORMATS=[
       {id:0,name:'1. Left Accent Bar',layout:'sidebar'},
       {id:1,name:'2. Top Banner Crest',layout:'header'},
@@ -2795,7 +2912,6 @@ button{cursor:pointer;border:none;background:none;padding:0;}
         var cLeft=(!isPort&&lay==='split')?(splitW+34):(lay==='sidebar'&&!isPort?pad+18:pad);
         var cRight=W-pad,cW=cRight-cLeft,ax=align==='center'?(cLeft+cW/2):(align==='right'?cRight:cLeft);
 
-        /* Pre-measure top banner / portrait split height */
         var bMantraSz=Math.round(16*Math.min(sc,1.1)),bKendraSz=Math.round((isPort?28:30)*Math.min(sc,1.12)),bKendraLh=Math.round(bKendraSz*1.22);
         ctx.font='bold '+bKendraSz+'px '+ff;
         var bKLines=wrapCanvasLines(ctx,kendraTxt,W-pad*2).slice(0,2);
@@ -2823,7 +2939,6 @@ button{cursor:pointer;border:none;background:none;padding:0;}
         else if(vc.borderStyle==='double'){ctx.strokeStyle=accent;ctx.lineWidth=3.5;ctx.strokeRect(16,16,W-32,H-32);ctx.lineWidth=1.2;ctx.globalAlpha=.65;ctx.strokeRect(26,26,W-52,H-52);ctx.globalAlpha=1;}
         else if(vc.borderStyle==='rounded'){ctx.strokeStyle=accent;ctx.lineWidth=4;ctx.beginPath();if(ctx.roundRect)ctx.roundRect(18,18,W-36,H-36,22);else ctx.rect(18,18,W-36,H-36);ctx.stroke();}
 
-        /* 1. Measure & reserve bottom contact + badge block with safe wrapping */
         var cFontSz=Math.round(15.5*Math.min(sc,1.1));
         ctx.font='600 '+cFontSz+'px '+ff;
         var cWrapW=Math.max(120,cW-28),cLines=[];
@@ -2848,7 +2963,6 @@ button{cursor:pointer;border:none;background:none;padding:0;}
         var footTopY=H-bottomMargin-(hasBadge?(badgeH+10):0)-cBoxH;
         var bodyBottomY=footTopY-18;
 
-        /* 2. Draw Logo cleanly with rounded clip, aspect-ratio contain & crisp border */
         var logoSz=84,logoX=0,logoY=0,logoRightSide=true,logoCenterTop=false;
         if(vc.showLogo){
           var topStart=(lay==='sidebar'&&isPort)?44:42;
@@ -2885,7 +2999,6 @@ button{cursor:pointer;border:none;background:none;padding:0;}
           ctx.restore();
         }
 
-        /* 3. Split Left Panel (Landscape) */
         if(lay==='split'&&!isPort){
           ctx.fillStyle='#FFFFFF';ctx.textAlign='center';
           var spY=vc.showLogo?(logoY+logoSz+42):116;
@@ -2901,7 +3014,6 @@ button{cursor:pointer;border:none;background:none;padding:0;}
           }
         }
 
-        /* 4. Top Header Text */
         var curY=66,hdrMaxW=cW,drewHeaderContent=false;
         if(vc.showLogo&&lay!=='split'){hdrMaxW=logoCenterTop?cW:Math.max(140,cW-logoSz-24);}
 
@@ -2965,7 +3077,6 @@ button{cursor:pointer;border:none;background:none;padding:0;}
           curY+=Math.round(28*Math.min(sc,1.05));
         }else{curY+=4;}
 
-        /* 5. Measure Body Block & Auto-Fit */
         var nSz=Math.round(25*sc),tiSz=Math.round(17.5*sc),smSz=Math.round(14.5*sc),svSz=Math.round(15.5*sc);
         ctx.font='bold '+nSz+'px '+ff;var nameLs=wrapCanvasLines(ctx,nameTxt,cW).slice(0,2);
         ctx.font='600 '+tiSz+'px '+ff;var titleLs=vc.title?wrapCanvasLines(ctx,vc.title,cW).slice(0,2):[];
@@ -2984,7 +3095,6 @@ button{cursor:pointer;border:none;background:none;padding:0;}
         if(samLs.length){ctx.fillStyle=theme.sub;ctx.font=fSm+'px '+ff;samLs.forEach(function(ln){if(curY<=bodyBottomY){ctx.fillText(ln,ax,curY,cW);curY+=Math.round(fSm*1.36);}});}
         if(srvLs.length){curY+=Math.round(7*fit);ctx.fillStyle=theme.ink;ctx.font='600 '+fSv+'px '+ff;srvLs.forEach(function(ln){if(curY<=bodyBottomY){ctx.fillText(ln,ax,curY,cW);curY+=Math.round(fSv*1.38);}});}
 
-        /* 6. Draw Contact Box & Badge */
         if(cLines.length){
           ctx.fillStyle=theme.dark?'rgba(255,255,255,0.06)':'rgba(24,29,44,0.04)';
           ctx.fillRect(cLeft,footTopY,cW,cBoxH);
@@ -3085,9 +3195,13 @@ button{cursor:pointer;border:none;background:none;padding:0;}
       },3);
     });
     onEl('vcPrintBtn','click',function(){
-      renderVisitingCardCanvas(byId('vcPreviewCanvas'),function(){
-        AdManager.triggerRewardedAd('pdf_export',function(){try{window.print();}catch(e){showToast('Print not available on this device');}});
-      },2);
+      runAfterAdAndFocus(function(){
+        renderVisitingCardCanvas(byId('vcPreviewCanvas'),function(){
+          invokeSafePrint(function(){
+            var btn=byId('vcDownloadBtn');if(btn)btn.click();
+          });
+        },2);
+      });
     });
     onEl('vcShareBtn','click',function(){
       var vc=state.visitingCard,txt=(vc.kendra||state.profile.kendraName||'Digyojan Notes')+'\n'+(vc.name||state.profile.name||'')+(vc.title?' — '+vc.title:'')+(vc.phone?'\nPhone: '+vc.phone:'')+(vc.services?'\nServices: '+vc.services:'');
@@ -3095,7 +3209,90 @@ button{cursor:pointer;border:none;background:none;padding:0;}
       renderVisitingCardCanvas(offCv,function(cv){if(cv.toBlob)cv.toBlob(function(b){shareTextOrFile('Pandit Visiting Card',txt,b,'visiting-card.png');},'image/png');else shareTextOrFile('Pandit Visiting Card',txt);},3);
     });
 
-    /* 16. PROFILE, ACCOUNTS & SETTINGS */
+    /* 16. PROFILE, ACCOUNTS, SETTINGS & LEGAL/ABOUT PAGES */
+    function closeInfoDocModal(){var m=byId('modalInfoDoc');if(m)m.classList.add('hidden');}
+    function openInfoDocModal(docType){
+      var modal=byId('modalInfoDoc'),titleEl=byId('infoDocTitle'),bodyEl=byId('infoDocBody'),closeBtn=byId('closeInfoDocBtn');
+      if(!modal||!titleEl||!bodyEl)return;
+      if(closeBtn)closeBtn.innerHTML=svgIcon('close',20);
+      if(docType==='about'){
+        titleEl.textContent='About Us';
+        bodyEl.innerHTML=
+          '<div class="info-doc-hero">'+
+            '<div style="width:54px;height:54px;flex-shrink:0;">'+createDYLogoSVG(54)+'</div>'+
+            '<div style="min-width:0;">'+
+              '<div class="h2">Digyojan Notes</div>'+
+              '<div class="muted small" style="margin-top:2px;">Calm, Offline-First Notes, Planning &amp; Visiting Card Utility</div>'+
+            '</div>'+
+          '</div>'+
+          '<div class="info-doc-section">'+
+            '<h4>Our Purpose</h4>'+
+            '<p>Digyojan Notes is a focused, distraction-free companion built for students, learners, and everyday organizers—including daily service and spiritual planning. Whether you are capturing study notes, organizing ideas, managing appointments, or preparing quick slips and visiting cards, everything stays clean and easy to reach.</p>'+
+          '</div>'+
+          '<div class="info-doc-section">'+
+            '<h4>Smooth, Even Offline</h4>'+
+            '<p>Everyday organization should not depend on constant internet access or mandatory sign-ups. Digyojan Notes works smoothly right on your device so your notes, checklists, sketches, mantras, Jap sessions, and visiting cards remain available whenever you need them.</p>'+
+          '</div>'+
+          '<div class="info-doc-section">'+
+            '<h4>What You Can Do</h4>'+
+            '<ul class="info-doc-list">'+
+              '<li>Capture color-coded notes, tickable checklists, sketches, and offline voice memos.</li>'+
+              '<li>Track daily appointments, schedules, and simple fee/Dakshina records in one view.</li>'+
+              '<li>Practice quiet Jap counting with optional harmonic Om audio and save session logs.</li>'+
+              '<li>Create printable slips and custom Visiting Cards across multiple formats and themes.</li>'+
+              '<li>Export and restore full JSON backups anytime to keep your records portable.</li>'+
+            '</ul>'+
+          '</div>'+
+          '<div class="info-doc-section">'+
+            '<h4>Thank You</h4>'+
+            '<p>Thank you for using Digyojan Notes as part of your daily learning and organization routine. Keep things simple, organized, and stress-free.</p>'+
+          '</div>'+
+          '<button type="button" class="btn btn-primary btn-block" id="infoDocCloseFootBtn" style="margin-top:6px;">Close</button>';
+      }else{
+        titleEl.textContent='Terms & Conditions';
+        bodyEl.innerHTML=
+          '<div class="info-doc-hero">'+
+            '<div class="settings-nav-icon" style="width:46px;height:46px;border-radius:13px;">'+svgIcon('shield',22)+'</div>'+
+            '<div style="min-width:0;">'+
+              '<div class="h3">Digyojan Notes — Terms of Use</div>'+
+              '<div class="muted small" style="margin-top:2px;">Last updated: November 2026</div>'+
+            '</div>'+
+          '</div>'+
+          '<div class="info-doc-section">'+
+            '<h4>1. Acceptable Personal &amp; Educational Use</h4>'+
+            '<p>Digyojan Notes is provided as a personal utility for notes, study planning, daily schedules, checklists, mantra/jap tracking, slips, and visiting card creation. You may use the app for lawful personal, educational, and everyday organizational purposes. You agree not to misuse, reverse-engineer, or redistribute the app in any unlawful way.</p>'+
+          '</div>'+
+          '<div class="info-doc-section">'+
+            '<h4>2. Local &amp; Device Storage Behavior</h4>'+
+            '<p>Digyojan Notes is designed to store your information locally on your device (using device/WebView storage and IndexedDB). Your notes, checklists, sketches, audio memos, bookings, profile branding, and visiting cards remain on your own device unless you explicitly choose to export a backup, print, or share content.</p>'+
+          '</div>'+
+          '<div class="info-doc-section">'+
+            '<h4>3. Your Responsibility for Content &amp; Backups</h4>'+
+            '<p>You are solely responsible for the accuracy, legality, and appropriateness of all notes, schedules, amounts, logos, and visiting cards you create, store, print, or share. Because data stays locally on your device, we strongly recommend using <strong>Settings &rarr; Export Backup (JSON)</strong> regularly to keep safe copies of important data.</p>'+
+          '</div>'+
+          '<div class="info-doc-section">'+
+            '<h4>4. Availability &amp; No Data Recovery Guarantee</h4>'+
+            '<p>Digyojan Notes is offered on an &ldquo;as-is&rdquo; and &ldquo;as-available&rdquo; basis. While care is taken to keep the app stable, uninterrupted or error-free operation on every device, browser, or OS version cannot be guaranteed. If app data or browser storage is cleared, the device is reset, or the app is uninstalled without an exported backup, lost data cannot be recovered.</p>'+
+          '</div>'+
+          '<div class="info-doc-section">'+
+            '<h4>5. Device Permissions &amp; Optional Features</h4>'+
+            '<p>Optional features such as voice typing, audio recording, QR scanning, printing/PDF export, sharing, or supported mobile ad prompts rely on your device hardware, OS WebView support, and granted permissions.</p>'+
+          '</div>'+
+          '<div class="info-doc-section">'+
+            '<h4>6. Updates to These Terms</h4>'+
+            '<p>These Terms &amp; Conditions may be updated over time as Digyojan Notes evolves and improves. Continuing to use the app after updates means you agree to the updated terms.</p>'+
+          '</div>'+
+          '<button type="button" class="btn btn-primary btn-block" id="infoDocCloseFootBtn" style="margin-top:6px;">Close</button>';
+      }
+      bodyEl.scrollTop=0;
+      modal.classList.remove('hidden');
+      onEl('infoDocCloseFootBtn','click',closeInfoDocModal);
+    }
+    onEl('closeInfoDocBtn','click',closeInfoDocModal);
+    onEl('modalInfoDoc','click',function(e){if(e.target===byId('modalInfoDoc'))closeInfoDocModal();});
+    onEl('openTermsBtn','click',function(){openInfoDocModal('terms');});
+    onEl('openAboutBtn','click',function(){openInfoDocModal('about');});
+
     function renderAccountsPane(){
       var ta=0,tr2=0,tb=0;state.appointments.forEach(function(a){var f=Number(a.dakshina||0),v=Number(a.advance||0);ta+=f;tr2+=v;tb+=Math.max(0,f-v);});
       byId('acctSummaryStats').innerHTML='<div class="stat-tile"><div class="stat-val">Rs. '+ta+'</div><div class="stat-lbl">Agreed</div></div><div class="stat-tile"><div class="stat-val" style="color:var(--success);">Rs. '+tr2+'</div><div class="stat-lbl">Received</div></div><div class="stat-tile"><div class="stat-val" style="color:var(--accent);">Rs. '+tb+'</div><div class="stat-lbl">Pending</div></div>';
@@ -3123,7 +3320,13 @@ button{cursor:pointer;border:none;background:none;padding:0;}
         byId('toggleWakeLockBtn').classList.toggle('on',!!state.settings.wakeLock);byId('toggleVibrationBtn').classList.toggle('on',!!state.settings.vibration);
         byId('profLangTitle').textContent=tr('profLangTitle');document.querySelectorAll('[data-prof-lang]').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-prof-lang')===state.profile.lang);});
         byId('profDataTitle').textContent=tr('profDataTitle');byId('exportDataBtn').innerHTML=svgIcon('download',15)+' '+esc(tr('exportBtn'));byId('importDataBtn').innerHTML=svgIcon('upload',15)+' '+esc(tr('importBtn'));
-        byId('previewWelcomeBtn').textContent=tr('previewWelcome');byId('replayGuideBtn').textContent=tr('replayGuide');byId('resetDataBtn').textContent=tr('resetData');return;
+        byId('previewWelcomeBtn').textContent=tr('previewWelcome');byId('replayGuideBtn').textContent=tr('replayGuide');byId('resetDataBtn').textContent=tr('resetData');
+        var ti=byId('setTermsIcon'),ta=byId('setTermsArrow'),ai=byId('setAboutIcon'),aa=byId('setAboutArrow');
+        if(ti)ti.innerHTML=svgIcon('shield',17);
+        if(ta)ta.innerHTML=svgIcon('chevRight',16);
+        if(ai)ai.innerHTML=svgIcon('info',17);
+        if(aa)aa.innerHTML=svgIcon('chevRight',16);
+        return;
       }
       byId('profLogoPreview').innerHTML=renderActiveLogoMarkup(64);
       byId('profNameDisplay').textContent=state.profile.name||'Digyojan Notes';
@@ -3211,7 +3414,27 @@ button{cursor:pointer;border:none;background:none;padding:0;}
     onEl('confirmCancelBtn','click',function(){byId('modalConfirm').classList.add('hidden');confirmCallback=null;});
     onEl('confirmOkBtn','click',function(){byId('modalConfirm').classList.add('hidden');if(confirmCallback)confirmCallback();confirmCallback=null;});
 
-    /* 17. CAPACITOR LIFECYCLE & HARDWARE BACK BUTTON SUPPORT */
+    /* 17. MODAL BACK / ESCAPE & CAPACITOR LIFECYCLE */
+    function handleModalBackPress(){
+      var modalPairs=[
+        ['modalConfirm',function(){byId('modalConfirm').classList.add('hidden');confirmCallback=null;}],
+        ['modalInfoDoc',closeInfoDocModal],
+        ['modalJapCustom',function(){byId('modalJapCustom').classList.add('hidden');}],
+        ['modalMantraRead',function(){byId('modalMantraRead').classList.add('hidden');}],
+        ['modalMantra',closeMantraModal],
+        ['modalNote',closeNoteModal],
+        ['modalAppointment',closeApptModal],
+        ['modalCropper',closeCropModal],
+        ['modalQrScan',closeQrModal]
+      ];
+      for(var i=0;i<modalPairs.length;i++){
+        var m=byId(modalPairs[i][0]);
+        if(m&&!m.classList.contains('hidden')){modalPairs[i][1]();return true;}
+      }
+      return false;
+    }
+    document.addEventListener('keydown',function(e){if(e.key==='Escape')handleModalBackPress();});
+
     (function initCapacitorListeners(){
       var capApp=getCapPlugin('App');
       if(!capApp||typeof capApp.addListener!=='function')return;
@@ -3219,20 +3442,7 @@ button{cursor:pointer;border:none;background:none;padding:0;}
         capApp.addListener('pause',function(){stopQrCamera();});
         capApp.addListener('resume',function(){syncWakeLock();});
         capApp.addListener('backButton',function(){
-          var modalPairs=[
-            ['modalConfirm',function(){byId('modalConfirm').classList.add('hidden');confirmCallback=null;}],
-            ['modalJapCustom',function(){byId('modalJapCustom').classList.add('hidden');}],
-            ['modalMantraRead',function(){byId('modalMantraRead').classList.add('hidden');}],
-            ['modalMantra',closeMantraModal],
-            ['modalNote',closeNoteModal],
-            ['modalAppointment',closeApptModal],
-            ['modalCropper',closeCropModal],
-            ['modalQrScan',closeQrModal]
-          ];
-          for(var i=0;i<modalPairs.length;i++){
-            var m=byId(modalPairs[i][0]);
-            if(m&&!m.classList.contains('hidden')){modalPairs[i][1]();return;}
-          }
+          if(handleModalBackPress())return;
           var ob=byId('onboardingView');
           if(ob&&!ob.classList.contains('hidden')){
             if(obStep>1){obStep-=1;renderOnboarding();return;}
