@@ -144,7 +144,7 @@ jobs:
           fi
           test -s www/index.html
 
-      - name: Install Capacitor 8, AdMob plugin, and initialize Android project
+      - name: Install Capacitor 8, plugins (AdMob, LocalNotifications, Preferences, Browser), and initialize Android project
         run: |
           set -e
           if [ ! -f "package.json" ]; then
@@ -162,7 +162,10 @@ jobs:
             @capacitor/cli@^8 \
             @capacitor/android@^8 \
             @capacitor/app@^8 \
+            @capacitor/browser@^8 \
             @capacitor/filesystem@^8 \
+            @capacitor/local-notifications@^8 \
+            @capacitor/preferences@^8 \
             @capacitor/share@^8 \
             @capacitor-community/admob@^8
 
@@ -175,9 +178,23 @@ jobs:
             "plugins": {
               "AdMob": {
                 "initializeForTesting": true
+              },
+              "LocalNotifications": {
+                "iconColor": "#6C5CE7"
               }
             }
           }
+          EOF
+          elif [ -f "capacitor.config.json" ]; then
+            node << 'EOF'
+          const fs = require('fs');
+          try {
+            const cfg = JSON.parse(fs.readFileSync('capacitor.config.json', 'utf8'));
+            cfg.plugins = cfg.plugins || {};
+            cfg.plugins.AdMob = cfg.plugins.AdMob || { initializeForTesting: true };
+            cfg.plugins.LocalNotifications = Object.assign({ iconColor: '#6C5CE7' }, cfg.plugins.LocalNotifications || {});
+            fs.writeFileSync('capacitor.config.json', JSON.stringify(cfg, null, 2) + '\n', 'utf8');
+          } catch (e) {}
           EOF
           fi
 
@@ -195,6 +212,8 @@ jobs:
               ['android.permission.CAMERA', '<uses-permission android:name="android.permission.CAMERA" />'],
               ['android.permission.RECORD_AUDIO', '<uses-permission android:name="android.permission.RECORD_AUDIO" />'],
               ['android.permission.MODIFY_AUDIO_SETTINGS', '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />'],
+              ['android.permission.POST_NOTIFICATIONS', '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'],
+              ['android.permission.SCHEDULE_EXACT_ALARM', '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />'],
               ['android.hardware.camera', '<uses-feature android:name="android.hardware.camera" android:required="false" />'],
               ['android.hardware.microphone', '<uses-feature android:name="android.hardware.microphone" android:required="false" />']
             ];
