@@ -1,4 +1,4 @@
-name: Build Android Release AAB & APK
+name: Build Android 4.4.2 APK (KitKat API 19)
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-release:
+  build-kitkat-apk:
     runs-on: ubuntu-latest
 
     steps:
@@ -19,13 +19,13 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Setup Java JDK 21
+      - name: Setup Java JDK 17
         uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '17'
 
-      - name: Setup Android SDK (API 36 for Capacitor 8)
+      - name: Setup Android SDK (API 34 with minSdk 19 support)
         run: |
           set -e
           ANDROID_SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
@@ -47,8 +47,8 @@ jobs:
           yes | "$CMDLINE_TOOLS_DIR/bin/sdkmanager" --sdk_root="$ANDROID_SDK" --licenses > /dev/null || true
           "$CMDLINE_TOOLS_DIR/bin/sdkmanager" --sdk_root="$ANDROID_SDK" \
             "platform-tools" \
-            "platforms;android-36" \
-            "build-tools;36.0.0"
+            "platforms;android-34" \
+            "build-tools;34.0.0"
 
           echo "ANDROID_HOME=$ANDROID_SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$ANDROID_SDK" >> "$GITHUB_ENV"
@@ -120,123 +120,323 @@ jobs:
           }
           EOF
 
-      - name: Prepare web assets
+      - name: Generate Android 4.4.2 native wrapper project and adapt web assets
         run: |
           set -e
-          mkdir -p www
-          if [ -f "index.html" ]; then
-            cp index.html www/index.html
-          elif [ -f "inde.html" ]; then
-            cp inde.html www/index.html
-          elif [ -f "idmex.html" ]; then
-            cp idmex.html www/index.html
-          elif [ -f "www/index.html" ]; then
-            echo "Using existing www/index.html"
-          else
-            FIRST_HTML=$(find . -maxdepth 1 -type f -name "*.html" | head -n 1)
-            if [ -n "$FIRST_HTML" ]; then
-              cp "$FIRST_HTML" www/index.html
-              echo "Copied $FIRST_HTML to www/index.html"
-            else
-              echo "Error: No HTML file (index.html / inde.html) found in repository root."
-              exit 1
-            fi
-          fi
-          test -s www/index.html
+          rm -rf kitkat-android
+          mkdir -p kitkat-android/app/src/main/assets/www
+          mkdir -p kitkat-android/app/src/main/java/com/digyojan/notes
+          mkdir -p kitkat-android/app/src/main/res/values
 
-          for CANDIDATE in "icon.png" "Icon.png" "www/icon.png" "www/Icon.png" "assets/icon.png" "assets/logo.png"; do
-            if [ -f "$CANDIDATE" ]; then
-              if [ "$CANDIDATE" != "www/icon.png" ]; then
-                cp "$CANDIDATE" www/icon.png
-              fi
-              echo "Prepared web icon from: $CANDIDATE"
+          SRC_HTML=""
+          for C in "index.html" "inde.html" "idmex.html" "www/index.html"; do
+            if [ -f "$C" ]; then
+              SRC_HTML="$C"
+              break
+            fi
+          done
+          if [ -z "$SRC_HTML" ]; then
+            SRC_HTML=$(find . -maxdepth 1 -type f -name "*.html" | head -n 1)
+          fi
+          if [ -z "$SRC_HTML" ] || [ ! -s "$SRC_HTML" ]; then
+            echo "Error: No HTML file found in repository."
+            exit 1
+          fi
+          cp "$SRC_HTML" kitkat-android/app/src/main/assets/www/index.html
+
+          for IC in "icon.png" "Icon.png" "www/icon.png" "www/Icon.png" "assets/icon.png" "assets/logo.png"; do
+            if [ -f "$IC" ]; then
+              cp "$IC" kitkat-android/app/src/main/assets/www/icon.png
               break
             fi
           done
 
-      - name: Install Capacitor 8, plugins, initialize Android project, and generate App Icons
-        run: |
-          set -e
-          if [ ! -f "package.json" ]; then
-            cat > package.json << 'EOF'
-          {
-            "name": "digyojan-notes",
-            "version": "1.0.0",
-            "private": true
-          }
-          EOF
-          fi
-
-          npm install \
-            @capacitor/core@^8 \
-            @capacitor/cli@^8 \
-            @capacitor/android@^8 \
-            @capacitor/app@^8 \
-            @capacitor/browser@^8 \
-            @capacitor/filesystem@^8 \
-            @capacitor/local-notifications@^8 \
-            @capacitor/preferences@^8 \
-            @capacitor/share@^8 \
-            @capacitor-community/admob@^8
-
-          npm install --no-save @capacitor/assets sharp
-
-          if [ ! -f "capacitor.config.json" ] && [ ! -f "capacitor.config.ts" ]; then
-            cat > capacitor.config.json << 'EOF'
-          {
-            "appId": "com.digyojan.notes",
-            "appName": "Digyojan Notes",
-            "webDir": "www",
-            "plugins": {
-              "AdMob": {
-                "initializeForTesting": false
-              },
-              "LocalNotifications": {
-                "iconColor": "#6C5CE7"
-              }
-            }
-          }
-          EOF
-          elif [ -f "capacitor.config.json" ]; then
-            node << 'EOF'
-          const fs = require('fs');
-          try {
-            const cfg = JSON.parse(fs.readFileSync('capacitor.config.json', 'utf8'));
-            cfg.appId = 'com.digyojan.notes';
-            cfg.appName = 'Digyojan Notes';
-            cfg.webDir = cfg.webDir || 'www';
-            cfg.plugins = cfg.plugins || {};
-            cfg.plugins.AdMob = Object.assign({}, cfg.plugins.AdMob || {}, { initializeForTesting: false });
-            cfg.plugins.LocalNotifications = Object.assign({ iconColor: '#6C5CE7' }, cfg.plugins.LocalNotifications || {});
-            fs.writeFileSync('capacitor.config.json', JSON.stringify(cfg, null, 2) + '\n', 'utf8');
-          } catch (e) {}
-          EOF
-          fi
-
-          if [ ! -d "android" ]; then
-            npx cap add android
-          fi
-
-          # Ensure Android app name and strings.xml match "Digyojan Notes"
+          # Adapt www/index.html for Android 4.4.2 WebView (Chromium 30): expand CSS vars, add grid fallback, ES5 polyfills & touch-pointer shim
           node << 'EOF'
           const fs = require('fs');
-          const stringsPath = 'android/app/src/main/res/values/strings.xml';
-          if (fs.existsSync(stringsPath)) {
-            let sxml = fs.readFileSync(stringsPath, 'utf8');
-            const setString = (name, val) => {
-              const re = new RegExp(`(<string\\s+name="${name}"[^>]*>)[^<]*(<\\/string>)`);
-              if (re.test(sxml)) sxml = sxml.replace(re, `$1${val}$2`);
-              else sxml = sxml.replace('</resources>', `    <string name="${name}">${val}</string>\n</resources>`);
-            };
-            setString('app_name', 'Digyojan Notes');
-            setString('title_activity_main', 'Digyojan Notes');
-            setString('package_name', 'com.digyojan.notes');
-            setString('custom_url_scheme', 'com.digyojan.notes');
-            fs.writeFileSync(stringsPath, sxml, 'utf8');
+          const p = 'kitkat-android/app/src/main/assets/www/index.html';
+          let html = fs.readFileSync(p, 'utf8');
+
+          // 1. Expand :root CSS custom properties into concrete values
+          const varMap = {};
+          const rootMatch = html.match(/:root\s*\{([\s\S]*?)\}/);
+          if (rootMatch) {
+            rootMatch[1].replace(/(--[a-zA-Z0-9_-]+)\s*:\s*([^;\}]+)/g, (_, k, v) => {
+              varMap[k.trim()] = v.trim();
+            });
           }
+          for (let pass = 0; pass < 2; pass++) {
+            html = html.replace(/var\(\s*(--[a-zA-Z0-9_-]+)(?:\s*,\s*([^)]+))?\s*\)/g, (m, k, fb) => {
+              return varMap[k] !== undefined ? varMap[k] : (fb ? fb.trim() : m);
+            });
+          }
+
+          // 2. Replace CSS units/functions unsupported in Chromium 30
+          html = html
+            .replace(/env\(\s*safe-area-inset-(?:top|bottom|left|right)\s*\)/g, '0px')
+            .replace(/(\d+(?:\.\d+)?)dvh/g, '$1vh')
+            .replace(/overflow-x\s*:\s*clip/g, 'overflow-x:hidden')
+            .replace(/min\(\s*100%\s*,\s*900px\s*\)/g, '900px')
+            .replace(/min\(\s*calc\(\s*100%\s*-\s*24px\s*\)\s*,\s*520px\s*\)/g, '500px')
+            .replace(/min\(\s*360px\s*,\s*calc\(\s*100vw\s*-\s*28px\s*\)\s*\)/g, '320px')
+            .replace(/min\(\s*280px\s*,\s*78vw\s*\)/g, '260px');
+
+          // 3. Inject @supports not (display: grid) fallback stylesheet for KitKat Chromium 30
+          const kitkatCssFallback = `
+          <style id="kitkatGridFallback">
+          @supports not (display: grid) {
+            .bottom-nav,.stats-strip,.panchang-strip,.segment-tabs,.slip-amount-box{display:-webkit-flex!important;display:flex!important;-webkit-flex-direction:row;-webkit-align-items:stretch;}
+            .bottom-nav .nav-btn{-webkit-flex:1 1 16.66%;flex:1 1 16.66%;width:16.66%;min-width:0;}
+            .stats-strip .stat-tile,.panchang-strip .panchang-pill,.slip-amount-box>div{-webkit-flex:1 1 30%;flex:1 1 30%;margin-right:6px;}
+            .stats-strip .stat-tile:last-child,.panchang-strip .panchang-pill:last-child,.slip-amount-box>div:last-child{margin-right:0;}
+            .segment-tabs .segment-btn{-webkit-flex:1 1 0%;flex:1 1 0%;margin-right:3px;}
+            .segment-tabs .segment-btn:last-child{margin-right:0;}
+            .segment-tabs.cols-2 .segment-btn{width:49%;}
+            .segment-tabs.cols-4 .segment-btn{width:24%;}
+            .grid-2,.notes-grid,.slip-grid,.vc-tpl-grid,.vc-theme-grid,.logo-format-grid{display:-webkit-flex!important;display:flex!important;-webkit-flex-wrap:wrap;flex-wrap:wrap;}
+            .grid-2>*,.notes-grid>*,.slip-grid>*,.vc-tpl-grid>*,.vc-theme-grid>*,.logo-format-grid>*{width:48%;margin:0 1% 8px 1%;}
+            .lang-grid-6,.studio-mode-grid{display:-webkit-flex!important;display:flex!important;-webkit-flex-wrap:wrap;flex-wrap:wrap;}
+            .lang-grid-6 .choice-pill,.studio-mode-grid .choice-pill{width:31%;margin:1%;}
+            .rashi-grid{display:-webkit-flex!important;display:flex!important;-webkit-flex-wrap:wrap;flex-wrap:wrap;}
+            .rashi-grid .rashi-tile{width:23%;margin:1%;}
+            .symbol-grid{display:-webkit-flex!important;display:flex!important;-webkit-flex-wrap:wrap;flex-wrap:wrap;}
+            .symbol-grid .symbol-btn{width:18.4%;margin:0.8%;}
+            .app-frame{width:100%;max-width:900px;}
+          }
+          </style>
+          `;
+          html = html.replace('</head>', kitkatCssFallback + '\n</head>');
+
+          // 4. Inject ES5 polyfills (Promise, padStart, Array helpers, Object.assign, Math.imul, closest, toBlob),
+          //    Touch-to-Pointer shim for Drawing/Cropper canvases, and native KitKat bridge hooks
+          const kitkatPolyfills = `
+          <script>
+          (function(){
+            if(!window.performance||typeof window.performance.now!=='function'){
+              var _t0=Date.now();
+              window.performance={now:function(){return Date.now()-_t0;}};
+            }
+            if(!String.prototype.padStart){
+              String.prototype.padStart=function(len,pad){
+                var s=String(this),p=String(pad===undefined?' ':pad);
+                if(s.length>=len||!p)return s;
+                var need=len-s.length,out='';
+                while(out.length<need)out+=p;
+                return out.slice(0,need)+s;
+              };
+            }
+            if(!Object.assign){
+              Object.assign=function(target){
+                if(target==null)throw new TypeError('Cannot convert undefined or null to object');
+                var to=Object(target);
+                for(var i=1;i<arguments.length;i++){
+                  var src=arguments[i];
+                  if(src!=null)for(var k in src)if(Object.prototype.hasOwnProperty.call(src,k))to[k]=src[k];
+                }
+                return to;
+              };
+            }
+            if(!Math.imul){
+              Math.imul=function(a,b){
+                var ah=(a>>>16)&0xffff,al=a&0xffff,bh=(b>>>16)&0xffff,bl=b&0xffff;
+                return((al*bl)+(((ah*bl+al*bh)<<16)>>>0)|0);
+              };
+            }
+            if(!Array.from){
+              Array.from=function(arrLike){
+                var out=[],len=arrLike?arrLike.length:0;
+                for(var i=0;i<len;i++)out.push(arrLike[i]);
+                return out;
+              };
+            }
+            if(!Array.prototype.find){
+              Array.prototype.find=function(fn,thisArg){
+                for(var i=0;i<this.length;i++)if(fn.call(thisArg,this[i],i,this))return this[i];
+                return undefined;
+              };
+            }
+            if(!Array.prototype.findIndex){
+              Array.prototype.findIndex=function(fn,thisArg){
+                for(var i=0;i<this.length;i++)if(fn.call(thisArg,this[i],i,this))return i;
+                return -1;
+              };
+            }
+            if(!Array.prototype.fill){
+              Array.prototype.fill=function(val,start,end){
+                var len=this.length>>>0,k=start?Number(start):0,fin=end===undefined?len:Number(end);
+                if(k<0)k=Math.max(len+k,0);if(fin<0)fin=Math.max(len+fin,0);else fin=Math.min(fin,len);
+                while(k<fin)this[k++]=val;
+                return this;
+              };
+            }
+            if(window.Element&&!Element.prototype.matches){
+              Element.prototype.matches=Element.prototype.webkitMatchesSelector||Element.prototype.msMatchesSelector||function(){return false;};
+            }
+            if(window.Element&&!Element.prototype.closest){
+              Element.prototype.closest=function(sel){
+                var el=this;
+                while(el&&el.nodeType===1){if(el.matches(sel))return el;el=el.parentElement||el.parentNode;}
+                return null;
+              };
+            }
+            if(window.Element&&!Element.prototype.remove){
+              Element.prototype.remove=function(){if(this.parentNode)this.parentNode.removeChild(this);};
+            }
+            if(!window.Promise){
+              window.Promise=(function(){
+                function P(exec){
+                  var state=0,val,handlers=[];
+                  function resolve(v){
+                    if(state!==0)return;
+                    if(v&&typeof v.then==='function'){v.then(resolve,reject);return;}
+                    state=1;val=v;flush();
+                  }
+                  function reject(e){if(state!==0)return;state=2;val=e;flush();}
+                  function flush(){
+                    setTimeout(function(){
+                      while(handlers.length){
+                        var h=handlers.shift();
+                        try{
+                          if(state===1){
+                            if(typeof h.onFulfilled==='function')h.resolve(h.onFulfilled(val));
+                            else h.resolve(val);
+                          }else{
+                            if(typeof h.onRejected==='function')h.resolve(h.onRejected(val));
+                            else h.reject(val);
+                          }
+                        }catch(err){h.reject(err);}
+                      }
+                    },0);
+                  }
+                  this.then=function(onF,onR){
+                    return new P(function(res,rej){
+                      handlers.push({onFulfilled:onF,onRejected:onR,resolve:res,reject:rej});
+                      if(state!==0)flush();
+                    });
+                  };
+                  this['catch']=function(onR){return this.then(null,onR);};
+                  try{exec(resolve,reject);}catch(err){reject(err);}
+                }
+                P.resolve=function(v){return new P(function(res){res(v);});};
+                P.reject=function(e){return new P(function(_,rej){rej(e);});};
+                P.all=function(arr){
+                  return new P(function(res,rej){
+                    var list=arr||[],n=list.length,out=new Array(n),done=0;
+                    if(n===0){res([]);return;}
+                    for(var i=0;i<n;i++)(function(idx){
+                      P.resolve(list[idx]).then(function(v){
+                        out[idx]=v;done++;if(done===n)res(out);
+                      },rej);
+                    })(i);
+                  });
+                };
+                return P;
+              })();
+            }
+            if(window.HTMLCanvasElement&&!HTMLCanvasElement.prototype.toBlob){
+              HTMLCanvasElement.prototype.toBlob=function(cb,type,quality){
+                var dataUrl=this.toDataURL(type||'image/png',quality),parts=dataUrl.split(','),bin=atob(parts[1]||''),arr=new Uint8Array(bin.length);
+                for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+                cb(new Blob([arr],{type:type||'image/png'}));
+              };
+            }
+            if(!window.PointerEvent){
+              var touchMap=[['touchstart','pointerdown'],['touchmove','pointermove'],['touchend','pointerup'],['touchcancel','pointercancel']];
+              for(var ti=0;ti<touchMap.length;ti++)(function(tn,pn){
+                document.addEventListener(tn,function(ev){
+                  var t=(ev.changedTouches&&ev.changedTouches[0])||(ev.touches&&ev.touches[0]);
+                  if(!t||!ev.target||ev.target.tagName!=='CANVAS')return;
+                  var pe=document.createEvent('Event');
+                  pe.initEvent(pn,true,true);
+                  pe.clientX=t.clientX;pe.clientY=t.clientY;pe.pointerId=t.identifier||1;pe.pointerType='touch';
+                  ev.target.dispatchEvent(pe);
+                  try{ev.preventDefault();}catch(e){}
+                },false);
+              })(touchMap[ti][0],touchMap[ti][1]);
+            }
+            if(window.DigyojanKitKatBridge){
+              if(!navigator.share){
+                navigator.share=function(opts){
+                  return new Promise(function(resolve,reject){
+                    try{
+                      if(opts&&opts.files&&opts.files.length&&typeof FileReader!=='undefined'){
+                        var f=opts.files[0],fr=new FileReader();
+                        fr.onload=function(ev){
+                          window.DigyojanKitKatBridge.shareFileDataUrl(f.name||'digyojan.png',String(ev.target.result||''),f.type||'image/png',opts.title||'Digyojan Notes',opts.text||'');
+                          resolve();
+                        };
+                        fr.onerror=function(){
+                          window.DigyojanKitKatBridge.shareText(opts.title||'Digyojan Notes',opts.text||'');
+                          resolve();
+                        };
+                        fr.readAsDataURL(f);
+                      }else{
+                        window.DigyojanKitKatBridge.shareText((opts&&opts.title)||'Digyojan Notes',(opts&&opts.text)||'');
+                        resolve();
+                      }
+                    }catch(err){reject(err);}
+                  });
+                };
+                navigator.canShare=function(){return true;};
+              }
+              document.addEventListener('click',function(ev){
+                var a=ev.target&&ev.target.closest?ev.target.closest('a[download]'):null;
+                if(!a)return;
+                var href=a.getAttribute('href')||'',fname=a.getAttribute('download')||'digyojan-export';
+                if(href.indexOf('data:')===0){
+                  ev.preventDefault();
+                  window.DigyojanKitKatBridge.saveDataUrl(fname,href);
+                }else if(href.indexOf('blob:')===0&&window.XMLHttpRequest){
+                  ev.preventDefault();
+                  var xhr=new XMLHttpRequest();
+                  xhr.open('GET',href,true);
+                  xhr.responseType='blob';
+                  xhr.onload=function(){
+                    if(xhr.response){
+                      var fr=new FileReader();
+                      fr.onload=function(e){window.DigyojanKitKatBridge.saveDataUrl(fname,String(e.target.result||''));};
+                      fr.readAsDataURL(xhr.response);
+                    }
+                  };
+                  xhr.send();
+                }
+              },true);
+            }
+            window.__dnNativeBack=function(){
+              var modals=document.querySelectorAll('.modal-backdrop');
+              for(var i=0;i<modals.length;i++){
+                if(!modals[i].classList.contains('hidden')){
+                  var ke=document.createEvent('Event');
+                  ke.initEvent('keydown',true,true);
+                  ke.key='Escape';ke.keyCode=27;
+                  document.dispatchEvent(ke);
+                  return true;
+                }
+              }
+              var sp=document.getElementById('spotlightOverlay');
+              if(sp&&!sp.classList.contains('hidden')){
+                var sk=document.getElementById('spotSkipBtn');
+                if(sk){sk.click();return true;}
+              }
+              var ap=document.getElementById('viewAppointments');
+              var sh=document.getElementById('appShell');
+              if(sh&&!sh.classList.contains('hidden')&&ap&&ap.classList.contains('hidden')){
+                var nav=document.getElementById('navAppt');
+                if(nav){nav.click();return true;}
+              }
+              return false;
+            };
+          })();
+          </script>
+          `;
+          html = html.replace('<script>', kitkatPolyfills + '\n  <script>');
+
+          fs.writeFileSync(p, html, 'utf8');
+          console.log('Successfully adapted www/index.html for Android 4.4.2 (API 19).');
           EOF
 
-          # Detect icon.png (repo root, www/, or assets/), normalize to 1024x1024, and generate Android icons + splash
+          # Generate launcher icons for mdpi..xxxhdpi from repo icon.png / www/icon.png
+          npm install --no-save sharp
           node << 'EOF'
           const fs = require('fs');
           const path = require('path');
@@ -251,179 +451,448 @@ jobs:
               'www/Icon.png',
               'assets/icon.png',
               'assets/logo.png',
-              'resources/icon.png',
-              'resources/logo.png'
+              'resources/icon.png'
             ];
             let srcIcon = candidates.find((p) => fs.existsSync(p) && fs.statSync(p).size > 0);
             if (!srcIcon) {
-              const found = execFileSync('find', ['.', '-maxdepth', '3', '-iname', 'icon.png', '-not', '-path', './node_modules/*', '-not', '-path', './android/*'], { encoding: 'utf8' })
+              const found = execFileSync('find', ['.', '-maxdepth', '3', '-iname', 'icon.png', '-not', '-path', './node_modules/*', '-not', '-path', './kitkat-android/*'], { encoding: 'utf8' })
                 .split('\n')
                 .map((s) => s.trim())
                 .filter(Boolean);
               if (found.length) srcIcon = found[0];
             }
 
-            if (!srcIcon) {
-              console.log('Warning: icon.png not found in repo or www/. Keeping default Capacitor icon.');
-              return;
-            }
-
-            console.log(`Using source icon: ${srcIcon}`);
-            fs.mkdirSync('assets', { recursive: true });
-            const targetLogo = 'assets/logo.png';
-            const meta = await sharp(srcIcon).metadata();
-
-            if (meta.width >= 1024 && meta.height >= 1024 && meta.width === meta.height) {
-              if (path.resolve(srcIcon) !== path.resolve(targetLogo)) {
-                fs.copyFileSync(srcIcon, targetLogo);
-              }
+            let iconBuf;
+            if (srcIcon) {
+              console.log(`Generating KitKat launcher icons from: ${srcIcon}`);
+              iconBuf = await sharp(srcIcon).png().toBuffer();
             } else {
-              await sharp(srcIcon)
-                .resize(1024, 1024, {
-                  fit: 'contain',
-                  background: { r: 248, g: 247, b: 252, alpha: 0 }
-                })
-                .png()
-                .toFile(targetLogo);
+              console.log('Warning: icon.png not found; generating default Digyojan Notes icon.');
+              const fallbackSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+                <rect width="512" height="512" rx="96" fill="#6C5CE7"/>
+                <text x="256" y="315" font-family="sans-serif" font-size="220" font-weight="bold" fill="#FFFFFF" text-anchor="middle">DN</text>
+              </svg>`;
+              iconBuf = await sharp(Buffer.from(fallbackSvg)).png().toBuffer();
             }
 
-            try {
-              execFileSync('npx', [
-                'capacitor-assets', 'generate',
-                '--android',
-                '--iconBackgroundColor', '#F8F7FC',
-                '--iconBackgroundColorDark', '#181D2C',
-                '--splashBackgroundColor', '#F8F7FC',
-                '--splashBackgroundColorDark', '#181D2C'
-              ], { stdio: 'inherit' });
-            } catch (err) {
-              console.log('capacitor-assets failed or partial, running sharp mipmap fallback:', err.message);
-            }
-
-            // Verify adaptive & legacy launcher mipmaps; generate via sharp if missing and clean default Capacitor foreground XML
-            const resDir = 'android/app/src/main/res';
-            const densities = [
-              ['mdpi', 48, 108],
-              ['hdpi', 72, 162],
-              ['xhdpi', 96, 216],
-              ['xxhdpi', 144, 324],
-              ['xxxhdpi', 192, 432]
+            const resDir = 'kitkat-android/app/src/main/res';
+            const sizes = [
+              ['mipmap-mdpi', 48],
+              ['mipmap-hdpi', 72],
+              ['mipmap-xhdpi', 96],
+              ['mipmap-xxhdpi', 144],
+              ['mipmap-xxxhdpi', 192],
+              ['drawable-mdpi', 48],
+              ['drawable-hdpi', 72],
+              ['drawable-xhdpi', 96],
+              ['drawable-xxhdpi', 144]
             ];
 
-            const xxxFg = path.join(resDir, 'mipmap-xxxhdpi/ic_launcher_foreground.png');
-            const xxxLegacy = path.join(resDir, 'mipmap-xxxhdpi/ic_launcher.png');
-
-            if (!fs.existsSync(xxxFg) || !fs.existsSync(xxxLegacy)) {
-              for (const [d, legacySz, fgSz] of densities) {
-                const mDir = path.join(resDir, `mipmap-${d}`);
-                fs.mkdirSync(mDir, { recursive: true });
-
-                await sharp(targetLogo)
-                  .resize(legacySz, legacySz, { fit: 'contain', background: { r: 248, g: 247, b: 252, alpha: 1 } })
-                  .png()
-                  .toFile(path.join(mDir, 'ic_launcher.png'));
-
-                await sharp(targetLogo)
-                  .resize(legacySz, legacySz, { fit: 'contain', background: { r: 248, g: 247, b: 252, alpha: 1 } })
-                  .png()
-                  .toFile(path.join(mDir, 'ic_launcher_round.png'));
-
-                const inner = Math.round(fgSz * 0.66);
-                const pad = Math.floor((fgSz - inner) / 2);
-                const fgBuf = await sharp(targetLogo)
-                  .resize(inner, inner, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
-                  .png()
-                  .toBuffer();
-
-                await sharp({
-                  create: { width: fgSz, height: fgSz, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } }
-                })
-                  .composite([{ input: fgBuf, top: pad, left: pad }])
-                  .png()
-                  .toFile(path.join(mDir, 'ic_launcher_foreground.png'));
-              }
-
-              const anydpi = path.join(resDir, 'mipmap-anydpi-v26');
-              fs.mkdirSync(anydpi, { recursive: true });
-              const adaptiveXml = `<?xml version="1.0" encoding="utf-8"?>
-          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@color/ic_launcher_background"/>
-              <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
-          </adaptive-icon>
-          `;
-              fs.writeFileSync(path.join(anydpi, 'ic_launcher.xml'), adaptiveXml, 'utf8');
-              fs.writeFileSync(path.join(anydpi, 'ic_launcher_round.xml'), adaptiveXml, 'utf8');
+            for (const [folder, sz] of sizes) {
+              const dir = path.join(resDir, folder);
+              fs.mkdirSync(dir, { recursive: true });
+              await sharp(iconBuf)
+                .resize(sz, sz, { fit: 'contain', background: { r: 248, g: 247, b: 252, alpha: 1 } })
+                .png()
+                .toFile(path.join(dir, 'ic_launcher.png'));
             }
-
-            // Ensure ic_launcher_background color exists & avoid 16.7% black-edge inset bug if present
-            const icBgColors = path.join(resDir, 'values/ic_launcher_background.xml');
-            if (!fs.existsSync(icBgColors)) {
-              fs.mkdirSync(path.dirname(icBgColors), { recursive: true });
-              fs.writeFileSync(icBgColors, '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#F8F7FC</color>\n</resources>\n', 'utf8');
-            }
-
-            for (const xmlName of ['ic_launcher.xml', 'ic_launcher_round.xml']) {
-              const xp = path.join(resDir, 'mipmap-anydpi-v26', xmlName);
-              if (fs.existsSync(xp)) {
-                let x = fs.readFileSync(xp, 'utf8');
-                x = x.replace(/16\.7%/g, '16.6%');
-                fs.writeFileSync(xp, x, 'utf8');
-              }
-            }
-
-            // Remove default Capacitor vector foreground if mipmap PNG foreground is active
-            const anydpiLauncher = path.join(resDir, 'mipmap-anydpi-v26/ic_launcher.xml');
-            const defaultVecFg = path.join(resDir, 'drawable-v24/ic_launcher_foreground.xml');
-            if (fs.existsSync(xxxFg) && fs.existsSync(anydpiLauncher)) {
-              const xmlText = fs.readFileSync(anydpiLauncher, 'utf8');
-              if (xmlText.includes('@mipmap/ic_launcher_foreground') && fs.existsSync(defaultVecFg)) {
-                fs.unlinkSync(defaultVecFg);
-              }
-            }
-
-            console.log('Android launcher icons successfully configured.');
           })().catch((e) => {
             console.error(e);
             process.exit(1);
           });
           EOF
 
-          node << 'EOF'
-          const fs = require('fs');
-          const p = 'android/app/src/main/AndroidManifest.xml';
-          if (fs.existsSync(p)) {
-            let xml = fs.readFileSync(p, 'utf8');
+          cat > kitkat-android/settings.gradle << 'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "DigyojanNotesKitKat"
+          include ':app'
+          EOF
 
-            const permTags = [
-              ['android.permission.CAMERA', '<uses-permission android:name="android.permission.CAMERA" />'],
-              ['android.permission.RECORD_AUDIO', '<uses-permission android:name="android.permission.RECORD_AUDIO" />'],
-              ['android.permission.MODIFY_AUDIO_SETTINGS', '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />'],
-              ['android.permission.POST_NOTIFICATIONS', '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'],
-              ['android.permission.SCHEDULE_EXACT_ALARM', '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />'],
-              ['android.hardware.camera', '<uses-feature android:name="android.hardware.camera" android:required="false" />'],
-              ['android.hardware.microphone', '<uses-feature android:name="android.hardware.microphone" android:required="false" />']
-            ];
-            const toAddPerms = permTags.filter(([key]) => !xml.includes(key)).map(([, tag]) => tag);
-            if (toAddPerms.length && xml.includes('<application')) {
-              xml = xml.replace('<application', toAddPerms.join('\n    ') + '\n    <application');
-            }
-
-            const realAdmobId = 'ca-app-pub-8221167386213128~6888788966';
-            const admobMeta = `<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${realAdmobId}"/>`;
-            if (xml.includes('com.google.android.gms.ads.APPLICATION_ID')) {
-              xml = xml.replace(
-                /<meta-data\b[^>]*com\.google\.android\.gms\.ads\.APPLICATION_ID[^>]*\/?>/,
-                admobMeta
-              );
-            } else if (/<application\b[^>]*>/.test(xml)) {
-              xml = xml.replace(/(<application\b[^>]*>)/, `$1\n        ${admobMeta}`);
-            }
-
-            fs.writeFileSync(p, xml, 'utf8');
+          cat > kitkat-android/build.gradle << 'EOF'
+          plugins {
+              id 'com.android.application' version '8.7.2' apply false
           }
           EOF
 
-      - name: Configure release signing and build Signed Release AAB & APK
+          cat > kitkat-android/gradle.properties << 'EOF'
+          org.gradle.jvmargs=-Xmx1536m
+          android.useAndroidX=false
+          EOF
+
+          cat > kitkat-android/app/src/main/res/values/strings.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="app_name">Digyojan Notes</string>
+          </resources>
+          EOF
+
+          cat > kitkat-android/app/src/main/AndroidManifest.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+
+              <uses-feature android:name="android.hardware.camera" android:required="false" />
+              <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+              <application
+                  android:allowBackup="true"
+                  android:hardwareAccelerated="true"
+                  android:icon="@mipmap/ic_launcher"
+                  android:label="@string/app_name"
+                  android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:configChanges="orientation|keyboardHidden|screenSize"
+                      android:exported="true"
+                      android:launchMode="singleTop">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > kitkat-android/app/src/main/java/com/digyojan/notes/MainActivity.java << 'EOF'
+          package com.digyojan.notes;
+
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.Environment;
+          import android.util.Base64;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.ValueCallback;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import android.widget.Toast;
+
+          import java.io.ByteArrayOutputStream;
+          import java.io.File;
+          import java.io.FileInputStream;
+          import java.io.FileOutputStream;
+          import java.nio.charset.StandardCharsets;
+
+          public class MainActivity extends Activity {
+              private static final int FILE_CHOOSER_REQ = 4401;
+              private WebView webView;
+              private ValueCallback<Uri> legacyUploadCallback;
+              private ValueCallback<Uri[]> lollipopUploadCallback;
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+
+                  webView = new WebView(this);
+                  setContentView(webView);
+
+                  WebSettings ws = webView.getSettings();
+                  ws.setJavaScriptEnabled(true);
+                  ws.setDomStorageEnabled(true);
+                  ws.setDatabaseEnabled(true);
+                  ws.setAllowFileAccess(true);
+                  ws.setAllowFileAccessFromFileURLs(true);
+                  ws.setAllowUniversalAccessFromFileURLs(true);
+                  ws.setSupportZoom(false);
+                  ws.setBuiltInZoomControls(false);
+                  ws.setLoadWithOverviewMode(true);
+                  ws.setUseWideViewPort(true);
+                  if (Build.VERSION.SDK_INT >= 17) {
+                      ws.setMediaPlaybackRequiresUserGesture(false);
+                  }
+
+                  webView.addJavascriptInterface(new StorageBridge(), "DigyojanStorageBridge");
+                  webView.addJavascriptInterface(new KitKatBridge(), "DigyojanKitKatBridge");
+
+                  webView.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                          if (url == null || url.startsWith("file://") || url.startsWith("data:") || url.startsWith("blob:")) {
+                              return false;
+                          }
+                          try {
+                              Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                              startActivity(intent);
+                          } catch (Exception ignored) {
+                          }
+                          return true;
+                      }
+                  });
+
+                  if (Build.VERSION.SDK_INT >= 21) {
+                      webView.setWebChromeClient(Api21ChromeHelper.create(this));
+                  } else {
+                      webView.setWebChromeClient(new WebChromeClient() {
+                          @SuppressWarnings("unused")
+                          public void openFileChooser(ValueCallback<Uri> uploadMsg) {
+                              openLegacyChooser(uploadMsg);
+                          }
+
+                          @SuppressWarnings("unused")
+                          public void openFileChooser(ValueCallback<Uri> uploadMsg, String acceptType) {
+                              openLegacyChooser(uploadMsg);
+                          }
+
+                          @SuppressWarnings("unused")
+                          public void openFileChooser(ValueCallback<Uri> uploadMsg, String acceptType, String capture) {
+                              openLegacyChooser(uploadMsg);
+                          }
+                      });
+                  }
+
+                  webView.loadUrl("file:///android_asset/www/index.html");
+              }
+
+              void openLegacyChooser(ValueCallback<Uri> uploadMsg) {
+                  if (legacyUploadCallback != null) {
+                      legacyUploadCallback.onReceiveValue(null);
+                  }
+                  legacyUploadCallback = uploadMsg;
+                  Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                  i.addCategory(Intent.CATEGORY_OPENABLE);
+                  i.setType("*/*");
+                  try {
+                      startActivityForResult(Intent.createChooser(i, "Select File"), FILE_CHOOSER_REQ);
+                  } catch (Exception e) {
+                      legacyUploadCallback = null;
+                  }
+              }
+
+              void setLollipopCallback(ValueCallback<Uri[]> cb) {
+                  if (lollipopUploadCallback != null) {
+                      lollipopUploadCallback.onReceiveValue(null);
+                  }
+                  lollipopUploadCallback = cb;
+              }
+
+              @Override
+              protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+                  if (requestCode == FILE_CHOOSER_REQ) {
+                      Uri result = (resultCode == RESULT_OK && data != null) ? data.getData() : null;
+                      if (legacyUploadCallback != null) {
+                          legacyUploadCallback.onReceiveValue(result);
+                          legacyUploadCallback = null;
+                      }
+                      if (lollipopUploadCallback != null) {
+                          lollipopUploadCallback.onReceiveValue(result != null ? new Uri[]{result} : null);
+                          lollipopUploadCallback = null;
+                      }
+                      return;
+                  }
+                  super.onActivityResult(requestCode, resultCode, data);
+              }
+
+              @Override
+              public void onBackPressed() {
+                  if (webView != null && Build.VERSION.SDK_INT >= 19) {
+                      webView.evaluateJavascript(
+                          "(function(){try{return window.__dnNativeBack?window.__dnNativeBack():false;}catch(e){return false;}})()",
+                          new ValueCallback<String>() {
+                              @Override
+                              public void onReceiveValue(String value) {
+                                  if (!"true".equals(value) && !isFinishing()) {
+                                      MainActivity.super.onBackPressed();
+                                  }
+                              }
+                          }
+                      );
+                      return;
+                  }
+                  super.onBackPressed();
+              }
+
+              @Override
+              protected void onDestroy() {
+                  if (webView != null) {
+                      webView.destroy();
+                      webView = null;
+                  }
+                  super.onDestroy();
+              }
+
+              private File keyFile(String key) {
+                  String safe = (key == null ? "default" : key).replaceAll("[^a-zA-Z0-9._-]", "_");
+                  return new File(getFilesDir(), "kv_" + safe + ".dat");
+              }
+
+              private class StorageBridge {
+                  @JavascriptInterface
+                  public String getItem(String key) {
+                      File f = keyFile(key);
+                      if (!f.exists()) return null;
+                      try (FileInputStream fis = new FileInputStream(f);
+                           ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+                          byte[] buf = new byte[4096];
+                          int r;
+                          while ((r = fis.read(buf)) != -1) {
+                              bos.write(buf, 0, r);
+                          }
+                          return new String(bos.toByteArray(), StandardCharsets.UTF_8);
+                      } catch (Exception e) {
+                          return null;
+                      }
+                  }
+
+                  @JavascriptInterface
+                  public boolean setItem(String key, String value) {
+                      try (FileOutputStream fos = new FileOutputStream(keyFile(key))) {
+                          fos.write((value == null ? "" : value).getBytes(StandardCharsets.UTF_8));
+                          return true;
+                      } catch (Exception e) {
+                          return false;
+                      }
+                  }
+
+                  @JavascriptInterface
+                  public void removeItem(String key) {
+                      File f = keyFile(key);
+                      if (f.exists()) {
+                          //noinspection ResultOfMethodCallIgnored
+                          f.delete();
+                      }
+                  }
+              }
+
+              private class KitKatBridge {
+                  @JavascriptInterface
+                  public void shareText(final String title, final String text) {
+                      runOnUiThread(new Runnable() {
+                          @Override
+                          public void run() {
+                              try {
+                                  Intent s = new Intent(Intent.ACTION_SEND);
+                                  s.setType("text/plain");
+                                  s.putExtra(Intent.EXTRA_SUBJECT, title == null ? "Digyojan Notes" : title);
+                                  s.putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
+                                  startActivity(Intent.createChooser(s, title == null ? "Share" : title));
+                              } catch (Exception ignored) {
+                              }
+                          }
+                      });
+                  }
+
+                  @JavascriptInterface
+                  public void shareFileDataUrl(final String filename, final String dataUrl, final String mimeType, final String title, final String text) {
+                      final File out = writeDataUrlFile(filename, dataUrl);
+                      runOnUiThread(new Runnable() {
+                          @Override
+                          public void run() {
+                              if (out != null && Build.VERSION.SDK_INT < 24) {
+                                  try {
+                                      Intent s = new Intent(Intent.ACTION_SEND);
+                                      s.setType(mimeType == null || mimeType.isEmpty() ? "*/*" : mimeType);
+                                      s.putExtra(Intent.EXTRA_STREAM, Uri.fromFile(out));
+                                      s.putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
+                                      startActivity(Intent.createChooser(s, title == null ? "Share" : title));
+                                      return;
+                                  } catch (Exception ignored) {
+                                  }
+                              }
+                              if (out != null) {
+                                  Toast.makeText(MainActivity.this, "Saved: " + out.getName(), Toast.LENGTH_LONG).show();
+                              } else {
+                                  shareText(title, text);
+                              }
+                          }
+                      });
+                  }
+
+                  @JavascriptInterface
+                  public void saveDataUrl(final String filename, final String dataUrl) {
+                      final File out = writeDataUrlFile(filename, dataUrl);
+                      runOnUiThread(new Runnable() {
+                          @Override
+                          public void run() {
+                              if (out != null) {
+                                  Toast.makeText(MainActivity.this, "Saved: " + out.getAbsolutePath(), Toast.LENGTH_LONG).show();
+                              } else {
+                                  Toast.makeText(MainActivity.this, "Could not save file", Toast.LENGTH_SHORT).show();
+                              }
+                          }
+                      });
+                  }
+
+                  private File writeDataUrlFile(String filename, String dataUrl) {
+                      try {
+                          String cleanName = (filename == null || filename.trim().isEmpty())
+                                  ? ("digyojan-" + System.currentTimeMillis())
+                                  : filename.replaceAll("[^a-zA-Z0-9._-]", "_");
+                          int comma = dataUrl == null ? -1 : dataUrl.indexOf(',');
+                          if (comma < 0) return null;
+                          String header = dataUrl.substring(0, comma);
+                          String body = dataUrl.substring(comma + 1);
+                          byte[] bytes = header.contains(";base64")
+                                  ? Base64.decode(body, Base64.DEFAULT)
+                                  : Uri.decode(body).getBytes(StandardCharsets.UTF_8);
+
+                          File dir = (Build.VERSION.SDK_INT <= 28)
+                                  ? Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                                  : getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                          if (dir == null) dir = getFilesDir();
+                          if (!dir.exists()) {
+                              //noinspection ResultOfMethodCallIgnored
+                              dir.mkdirs();
+                          }
+                          File out = new File(dir, cleanName);
+                          try (FileOutputStream fos = new FileOutputStream(out)) {
+                              fos.write(bytes);
+                          }
+                          return out;
+                      } catch (Exception e) {
+                          return null;
+                      }
+                  }
+              }
+
+              private static class Api21ChromeHelper {
+                  static WebChromeClient create(final MainActivity act) {
+                      return new WebChromeClient() {
+                          @Override
+                          public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
+                              act.setLollipopCallback(filePathCallback);
+                              Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                              i.addCategory(Intent.CATEGORY_OPENABLE);
+                              i.setType("*/*");
+                              try {
+                                  act.startActivityForResult(Intent.createChooser(i, "Select File"), FILE_CHOOSER_REQ);
+                                  return true;
+                              } catch (Exception e) {
+                                  act.setLollipopCallback(null);
+                                  return false;
+                              }
+                          }
+                      };
+                  }
+              }
+          }
+          EOF
+
+      - name: Build Android 4.4.2 APK (KitKat minSdk 19, v1+v2 signed)
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -431,114 +900,101 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -e
-          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "Error: One or more Android release signing secrets are missing."
-            exit 1
+          echo "sdk.dir=$ANDROID_HOME" > kitkat-android/local.properties
+
+          USE_RELEASE_SIGNING="false"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > kitkat-android/app/release-keystore.jks
+            if [ -s kitkat-android/app/release-keystore.jks ]; then
+              USE_RELEASE_SIGNING="true"
+            fi
           fi
 
-          npx cap sync android
-          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
-
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > android/app/release-keystore.jks
-          test -s android/app/release-keystore.jks
-
-          node << 'EOF'
-          const fs = require('fs');
-          const gradlePath = 'android/app/build.gradle';
-          let gradle = fs.readFileSync(gradlePath, 'utf8');
-
-          function findBlockRange(text, regex, fromIndex = 0) {
-            const sub = text.slice(fromIndex);
-            const m = regex.exec(sub);
-            if (!m) return null;
-            const start = fromIndex + m.index;
-            const open = text.indexOf('{', start);
-            if (open === -1) return null;
-            let depth = 0;
-            for (let i = open; i < text.length; i++) {
-              if (text[i] === '{') depth++;
-              else if (text[i] === '}') {
-                depth--;
-                if (depth === 0) return { start, open, close: i };
+          if [ "$USE_RELEASE_SIGNING" = "true" ]; then
+            cat > kitkat-android/app/build.gradle << 'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+          android {
+              namespace 'com.digyojan.notes'
+              compileSdk 34
+              defaultConfig {
+                  applicationId "com.digyojan.notes"
+                  minSdk 19
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0-kitkat"
               }
-            }
-            return null;
+              signingConfigs {
+                  release {
+                      storeFile file("release-keystore.jks")
+                      storePassword System.getenv("KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("KEY_ALIAS")
+                      keyPassword System.getenv("KEY_PASSWORD")
+                      enableV1Signing true
+                      enableV2Signing true
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                      minifyEnabled false
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_1_8
+                  targetCompatibility JavaVersion.VERSION_1_8
+              }
           }
-
-          const releaseSigningInner = [
-            '        release {',
-            '            storeFile file("release-keystore.jks")',
-            '            storePassword System.getenv("KEYSTORE_PASSWORD")',
-            '            keyAlias System.getenv("KEY_ALIAS")',
-            '            keyPassword System.getenv("KEY_PASSWORD")',
-            '        }'
-          ].join('\n');
-
-          const androidBlk = findBlockRange(gradle, /(^|\n)\s*android\s*\{/);
-          if (!androidBlk) {
-            throw new Error('Could not locate android { ... } block in android/app/build.gradle');
-          }
-
-          const androidSlice = gradle.slice(androidBlk.open, androidBlk.close + 1);
-          const scRel = findBlockRange(androidSlice, /(^|\n)\s*signingConfigs\s*\{/);
-          if (scRel) {
-            const scOpen = androidBlk.open + scRel.open;
-            const scClose = androidBlk.open + scRel.close;
-            const scSlice = gradle.slice(scOpen, scClose + 1);
-            const relInside = findBlockRange(scSlice, /(^|\n)\s*release\s*\{/);
-            if (relInside) {
-              const rStart = scOpen + relInside.start;
-              const rClose = scOpen + relInside.close;
-              gradle = gradle.slice(0, rStart) + '\n' + releaseSigningInner + gradle.slice(rClose + 1);
-            } else {
-              gradle = gradle.slice(0, scOpen + 1) + '\n' + releaseSigningInner + gradle.slice(scOpen + 1);
-            }
-          } else {
-            const btRel = findBlockRange(androidSlice, /(^|\n)\s*buildTypes\s*\{/);
-            const insertAt = btRel ? (androidBlk.open + btRel.start) : (androidBlk.open + 1);
-            const signingSection = `\n    signingConfigs {\n${releaseSigningInner}\n    }\n`;
-            gradle = gradle.slice(0, insertAt) + signingSection + gradle.slice(insertAt);
-          }
-
-          const btBlk = findBlockRange(gradle, /(^|\n)\s*buildTypes\s*\{/);
-          if (!btBlk) {
-            throw new Error('Could not locate buildTypes { ... } block in android/app/build.gradle');
-          }
-          const btSlice = gradle.slice(btBlk.open, btBlk.close + 1);
-          const btRelease = findBlockRange(btSlice, /(^|\n)\s*release\s*\{/);
-          if (btRelease) {
-            const brOpen = btBlk.open + btRelease.open;
-            const brClose = btBlk.open + btRelease.close;
-            let brBody = gradle.slice(brOpen + 1, brClose);
-            if (/\bsigningConfig\b/.test(brBody)) {
-              brBody = brBody.replace(/\bsigningConfig\b[^\n]*/, 'signingConfig signingConfigs.release');
-            } else {
-              brBody = '\n            signingConfig signingConfigs.release' + brBody;
-            }
-            gradle = gradle.slice(0, brOpen + 1) + brBody + gradle.slice(brClose);
-          } else {
-            gradle = gradle.slice(0, btBlk.open + 1) + '\n        release {\n            signingConfig signingConfigs.release\n        }' + gradle.slice(btBlk.open + 1);
-          }
-
-          fs.writeFileSync(gradlePath, gradle, 'utf8');
           EOF
+          else
+            echo "Keystore secrets not set — falling back to Debug APK signed with Android debug key (v1+v2)."
+            cat > kitkat-android/app/build.gradle << 'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+          android {
+              namespace 'com.digyojan.notes'
+              compileSdk 34
+              defaultConfig {
+                  applicationId "com.digyojan.notes"
+                  minSdk 19
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0-kitkat"
+              }
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_1_8
+                  targetCompatibility JavaVersion.VERSION_1_8
+              }
+          }
+          EOF
+          fi
 
-          cd android
-          chmod +x gradlew
-          ./gradlew bundleRelease assembleRelease --no-daemon --stacktrace
-          test -s app/build/outputs/bundle/release/app-release.aab
-          test -s app/build/outputs/apk/release/app-release.apk
+          rm -rf /tmp/gradle-8.9 /tmp/gradle-8.9-bin.zip
+          curl -fsSL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle-8.9-bin.zip
+          unzip -q /tmp/gradle-8.9-bin.zip -d /tmp/gradle-8.9
+          GRADLE_BIN="/tmp/gradle-8.9/gradle-8.9/bin/gradle"
 
-      - name: Upload Signed Release AAB artifact
+          cd kitkat-android
+          mkdir -p out-apk
+          if [ "$USE_RELEASE_SIGNING" = "true" ]; then
+            "$GRADLE_BIN" assembleRelease --no-daemon --stacktrace
+            cp app/build/outputs/apk/release/app-release.apk out-apk/digyojan-notes-android4.4.2-release.apk
+          else
+            "$GRADLE_BIN" assembleDebug --no-daemon --stacktrace
+            cp app/build/outputs/apk/debug/app-debug.apk out-apk/digyojan-notes-android4.4.2-debug.apk
+          fi
+          ls -lh out-apk/
+
+      - name: Upload Android 4.4.2 APK artifact
         uses: actions/upload-artifact@v6
         with:
-          name: digyojan-notes-release-aab
-          path: android/app/build/outputs/bundle/release/app-release.aab
-          if-no-files-found: error
-
-      - name: Upload Signed Release APK artifact
-        uses: actions/upload-artifact@v6
-        with:
-          name: digyojan-notes-release-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          name: digyojan-notes-android-4.4.2-apk
+          path: kitkat-android/out-apk/*.apk
           if-no-files-found: error
