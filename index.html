@@ -1094,13 +1094,13 @@ body.has-native-banner .main-content{padding-bottom:calc(172px + env(safe-area-i
 
     var AdManager=(function(){
       var ADMOB_CONFIG={
-        IS_TESTING:true,
-        ANDROID_TEST_APP_ID:'ca-app-pub-3940256099942544~3347511713',
-        REWARDED_AD_UNIT_ID:'ca-app-pub-3940256099942544/5224354917',
-        INTERSTITIAL_AD_UNIT_ID:'ca-app-pub-3940256099942544/1033173712',
-        APP_OPEN_AD_UNIT_ID:'ca-app-pub-3940256099942544/9257395921',
-        BANNER_AD_UNIT_ID:'ca-app-pub-3940256099942544/6300978111',
-        ENABLE_APP_OPEN_ON_BOOT:true,
+        IS_TESTING:false,
+        ANDROID_APP_ID:'ca-app-pub-8221167386213128~6888788966',
+        REWARDED_AD_UNIT_ID:'ca-app-pub-8221167386213128/6589726863',
+        INTERSTITIAL_AD_UNIT_ID:'ca-app-pub-8221167386213128/5460905652',
+        APP_OPEN_AD_UNIT_ID:'',
+        BANNER_AD_UNIT_ID:'ca-app-pub-8221167386213128/9065108740',
+        ENABLE_APP_OPEN_ON_BOOT:false,
         PREPARE_TIMEOUT_MS:12000,
         INTERSTITIAL_TIMEOUT_MS:5000,
         APP_OPEN_TIMEOUT_MS:6000,
@@ -1135,9 +1135,9 @@ body.has-native-banner .main-content{padding-bottom:calc(172px + env(safe-area-i
       function setStatus(msg){statusText=String(msg||'');emitEvent('digyojan:ad-status',{status:statusText,isTesting:ADMOB_CONFIG.IS_TESTING});}
       function getStatus(){
         if(statusText)return statusText;
-        if(!isNativeCap())return 'Browser / WebView mode (AdMob test fallback active)';
-        if(!getAdMobPlugin())return 'Native Capacitor detected, AdMob plugin not installed (fallback active)';
-        return isInitialized?('AdMob initialized ('+(ADMOB_CONFIG.IS_TESTING?'Test IDs':'Production')+')'):'AdMob plugin detected (Test mode ready)';
+        if(!isNativeCap())return 'Browser / WebView mode (offline-ready)';
+        if(!getAdMobPlugin())return 'Native app mode (offline fallback active)';
+        return isInitialized?(ADMOB_CONFIG.IS_TESTING?'Ad service active (Test)':'Ad service active'):'Ad service ready';
       }
       function withTimeout(promise,ms,errMsg){
         return new Promise(function(resolve,reject){
@@ -1171,8 +1171,8 @@ body.has-native-banner .main-content{padding-bottom:calc(172px + env(safe-area-i
           return consentPromise.then(function(){
             return withTimeout(admob.initialize({initializeForTesting:!!ADMOB_CONFIG.IS_TESTING}),5000,'AdMob init timeout');
           }).then(function(){
-            isInitialized=true;setStatus('AdMob ready ('+(ADMOB_CONFIG.IS_TESTING?'Test Mode':'Live')+')');preloadInterstitial();return true;
-          }).catch(function(err){initPromise=null;setStatus('AdMob init failed: '+(err&&err.message?err.message:'error'));throw err;});
+            isInitialized=true;setStatus(ADMOB_CONFIG.IS_TESTING?'Ad service ready (Test Mode)':'Ad service active');preloadInterstitial();return true;
+          }).catch(function(err){initPromise=null;setStatus('Ad init skipped: '+(err&&err.message?err.message:'offline'));throw err;});
         })();
         return initPromise;
       }
@@ -1204,7 +1204,7 @@ body.has-native-banner .main-content{padding-bottom:calc(172px + env(safe-area-i
           function finishClean(shownFlag,reason){
             if(settled)return;settled=true;cleanupAll();interstitialBusy=false;interstitialPreloaded=false;
             if(shownFlag)lastInterstitialShownMs=Date.now();
-            setStatus(shownFlag?'Interstitial closed (Test ID)':'Interstitial skipped ('+(reason||'unavailable')+')');
+            setStatus(shownFlag?'Ad completed':'Ad skipped ('+(reason||'unavailable')+')');
             setTimeout(function(){preloadInterstitial();},800);
             runAfterForegroundVisible(function(){if(shownFlag)doneFn({source:'admob',shown:true});else fbFn({reason:reason||'unavailable',shown:false});});
           }
@@ -1237,7 +1237,7 @@ body.has-native-banner .main-content{padding-bottom:calc(172px + env(safe-area-i
             if(res===true){cb();return;}
           }catch(e){}
         }
-        setStatus('Browser / WebView mode (Interstitial test fallback)');
+        setStatus('Browser / WebView mode (offline-ready)');
         fbFn({reason:'non_native',shown:false});
       }
       function maybeShowAppointmentsInterstitial(launchNum,isOnboarded){
@@ -1264,7 +1264,7 @@ body.has-native-banner .main-content{padding-bottom:calc(172px + env(safe-area-i
         var payload={reason:reason||'app_open',timestamp:Date.now()};
         emitEvent('digyojan:ad-app-open',payload);
         var admob=getAdMobPlugin();
-        if(admob&&ADMOB_CONFIG.ENABLE_APP_OPEN_ON_BOOT){
+        if(admob&&ADMOB_CONFIG.ENABLE_APP_OPEN_ON_BOOT&&ADMOB_CONFIG.APP_OPEN_AD_UNIT_ID){
           ensureInitialized().then(function(){
             if(typeof admob.loadAppOpen==='function'&&typeof admob.showAppOpen==='function'){
               return withTimeout(admob.loadAppOpen({adId:ADMOB_CONFIG.APP_OPEN_AD_UNIT_ID}),ADMOB_CONFIG.APP_OPEN_TIMEOUT_MS,'App Open load timeout').then(function(){
@@ -1283,9 +1283,9 @@ body.has-native-banner .main-content{padding-bottom:calc(172px + env(safe-area-i
         var fbHandler=function(info){if(typeof onFallback==='function')invokeCallbackSafe(onFallback,info);else if(info&&info.reason!=='closed_before_reward')invokeCallbackSafe(onRewarded,info);};
         if(isNativeCap()){
           var admob=getAdMobPlugin();
-          if(!admob){setStatus('AdMob plugin not installed — fallback active');notifyNotice('AdMob plugin not installed — continuing safely.');fbHandler({reason:'plugin_missing',rewarded:false});return;}
+          if(!admob){setStatus('Offline fallback active');notifyNotice('Continuing offline...');fbHandler({reason:'plugin_missing',rewarded:false});return;}
           if(rewardedBusy){notifyNotice('Ad is already opening, please wait...');return;}
-          rewardedBusy=true;notifyNotice('Loading test rewarded ad...');
+          rewardedBusy=true;notifyNotice('Loading ad...');
           var settled=false,rewardEarned=false,rewardPayload=null,adShowed=false,listenerPromises=[],resumeTimer=null;
           function cleanupAll(){
             if(resumeTimer){clearTimeout(resumeTimer);resumeTimer=null;}
@@ -1296,14 +1296,14 @@ body.has-native-banner .main-content{padding-bottom:calc(172px + env(safe-area-i
           function finishSuccessOrEarlyClose(){
             if(settled)return;settled=true;cleanupAll();rewardedBusy=false;
             runAfterForegroundVisible(function(){
-              if(rewardEarned){setStatus('Rewarded ad completed (Test ID)');invokeCallbackSafe(onRewarded,{source:'admob',rewarded:true,reward:rewardPayload});}
-              else{setStatus('Rewarded ad closed before reward');fbHandler({reason:'closed_before_reward',rewarded:false});}
+              if(rewardEarned){setStatus('Rewarded ad completed');invokeCallbackSafe(onRewarded,{source:'admob',rewarded:true,reward:rewardPayload});}
+              else{setStatus('Ad closed before completion');fbHandler({reason:'closed_before_reward',rewarded:false});}
             });
           }
           function failSafely(reason,err){
             if(settled)return;settled=true;cleanupAll();rewardedBusy=false;
             var msg=(err&&(err.message||err.errorMessage||err.code))?String(err.message||err.errorMessage||err.code):reason;
-            setStatus('AdMob fallback ('+reason+'): '+msg);notifyNotice('Test ad unavailable ('+reason.replace(/_/g,' ')+') — continuing.');
+            setStatus('Ad unavailable ('+reason+')');notifyNotice('Ad unavailable right now — continuing.');
             runAfterForegroundVisible(function(){fbHandler({reason:reason,rewarded:false,error:msg});});
           }
           function onResumeFallback(){if(adShowed&&document.visibilityState==='visible'&&!settled){if(resumeTimer)clearTimeout(resumeTimer);resumeTimer=setTimeout(function(){if(!settled)finishSuccessOrEarlyClose();},2400);}}
@@ -1341,8 +1341,8 @@ body.has-native-banner .main-content{padding-bottom:calc(172px + env(safe-area-i
           }catch(e){delete pendingRewards[token];finishOnce();return;}
           delete pendingRewards[token];
         }
-        setStatus('Browser / WebView mode (AdMob test fallback)');
-        notifyNotice('AdMob Test Mode: non-native browser — continuing');
+        setStatus('Browser / WebView mode (offline-ready)');
+        notifyNotice('Offline mode — continuing.');
         fbHandler({reason:'non_native',rewarded:false});
       }
       function activateSlot(slotId,content){
@@ -1807,7 +1807,7 @@ body.has-native-banner .main-content{padding-bottom:calc(172px + env(safe-area-i
       guide1T:['Sewa & Daily Rashifal','सेवा और दैनिक राशिफल','Sewa & Rashifal / सेवा व राशिफल','சேவை & தினசரி ராசிபலன்','સેવા અને દૈનિક રાશિફળ','ਸੇਵਾ ਅਤੇ ਰੋਜ਼ਾਨਾ ਰਾਸ਼ੀਫਲ'],
       guide1D:['Save Yajman bookings, Dakshina, and view offline daily Rashifal.','यजमान बुकिंग, दक्षिणा और ऑफलाइन दैनिक राशिफल देखें।','Yajman bookings, Dakshina & daily Rashifal.','யஜமான் முன்பதிவு, தக்ஷிணை மற்றும் ஆஃப்லைன் ராசிபலன்.','યજમાન બુકિંગ, દક્ષિણા અને ઓફલાઇન દૈનિક રાશિફળ.','ਯਜਮਾਨ ਬੁਕਿੰਗ, ਦਕਸ਼ਿਣਾ ਅਤੇ ਆਫਲਾਈਨ ਰਾਸ਼ੀਫਲ।'],
       guide2T:['Notes, Checklist & Mantras','नोट्स, सूची और मंत्र','Notes, Checklists & Mantras','குறிப்புகள், பட்டியல் & மந்திரங்கள்','નોટ્સ, યાદી અને મંત્રો','ਨੋਟਸ, ਸੂਚੀ ਅਤੇ ਮੰਤਰ'],
-      guide2D:['Write Samagri tick-lists, Pin colored notes, keep Mantra cards & draw sketches.','सामग्री टिक-लिस्ट, रंगीन नोट्स, मंत्र कार्ड और स्केच बनाएं।','Samagri tick-lists, Keep notes, Mantras & sketches.','சாமக்ரி பட்டியல், வண்ண குறிப்புகள், மந்திர அட்டைகள் & ஓவியம்.','સામગ્રી ટિક-લિસ્ટ, રંગીન નોટ્સ, મંત્ર કાર્ડ અને સ્કેચ.','ਸਮੱਗਰੀ ਟਿੱਕ-ਲਿਸਟ, ਰੰਗੀਨ ਨੋਟਸ, ਮੰਤਰ ਕਾਰਡ ਅਤੇ ਸਕੈਚ।'],
+      guide2D:['Write Samagri tick-lists, Pin colored notes, keep Mantra cards & draw sketches.','सामग्री टिक-लिस्ट, रंगीन नोट्स, मंत्र कार्ड और स्केच बनाएं।','Samagri tick-lists, Keep notes, Mantras & sketches.','சாமக்ரி பட்டியல், வண்ண குறிப்புகள், மந்திர அட்டைகள் & ஓவியம்.','સામગ્રી ટિક-લિસ્ટ, રંગીન નોટ્સ, મંત્ર કાર્ડ અને સ્કેચ.','ਸਮੱਗਰੀ ਟਿੱਕ-ਲਿਸਟ, ਰੰਗੀન ਨੋਟਸ, ਮੰਤਰ ਕਾਰਡ ਅਤੇ ਸਕੈਚ।'],
       guide3T:['Jap, Om Dhyan & Visiting Card','जप, ॐ ध्यान, पर्ची व कार्ड','Jap, Om Sound, Slip & Visiting Card','ஜபம், ஓம் தியானம் & விசிட்டிங் கார்டு','જપ, ઓમ ધ્યાન, પર્ચી અને કાર્ડ','ਜਪ, ਓਮ ਧਿਆਨ, ਪਰਚੀ ਅਤੇ ਕਾਰਡ'],
       guide3D:['Count 108 beads with Om sound, print PDF slips, or design Visiting Cards.','ॐ ध्वनि के साथ जप गिनें, PDF पर्ची और विज़िटिंग कार्ड बनाएं।','Jap with Om drone, PDF slips & Visiting Cards.','ஓம் ஒலியுடன் 108 ஜபம், PDF ரசீது & விசிட்டிங் கார்டு.','ઓમ નાદ સાથે 108 જપ, PDF પર્ચી અને વિઝિટિંગ કાર્ડ.','ਓਮ ਧੁਨੀ ਨਾਲ 108 ਜਪ, PDF ਪਰਚੀ ਅਤੇ ਕਾਰਡ।'],
       navAppt:['Sewa','सेवा','Sewa','சேவை','સેવા','ਸੇਵਾ'],
@@ -1859,7 +1859,7 @@ body.has-native-banner .main-content{padding-bottom:calc(172px + env(safe-area-i
       japSaveLog:['Save Log','लॉग सेव','Save Log','பதிவு சேமி','લોગ સેવ','ਲੌਗ ਸੇਵ'],
       japLogHeading:['Saved Jap Log','सहेजा जप रिकॉर्ड','Saved Jap Log / जप रिकॉर्ड','சேமித்த ஜப பதிவுகள்','સાચવેલ જપ રેકોર્ડ','ਸੇਵ ਕੀਤਾ ਜਪ ਰਿਕਾਰਡ'],
       omTitle:['Om Meditation Sound','ॐ ध्यान नाद','Om Meditation Sound (ॐ नाद)','ஓம் தியான ஒலி','ઓમ ધ્યાન નાદ','ਓਮ ਧਿਆਨ ਧੁਨੀ'],
-      omSub:['Offline 136.1 Hz harmonic drone for Jap & Dhyan','जप व ध्यान के लिए 136.1 Hz शांत ॐ ध्वनि','Calm 136.1 Hz offline drone for Jap & Dhyan','ஜபம் & தியானத்திற்கான 136.1 Hz அமைதி ஒலி','જપ અને ધ્યાન માટે 136.1 Hz શાંત ઓમ નાદ','ਜਪ ਅਤੇ ਧਿਆਨ ਲਈ 136.1 Hz ਸ਼ਾਂਤ ਓਮ ਧੁਨੀ'],
+      omSub:['Offline 136.1 Hz harmonic drone for Jap & Dhyan','जप व ध्यान के लिए 136.1 Hz शांत ॐ ध्वनि','Calm 136.1 Hz offline drone for Jap & Dhyan','ஜபம் & தியானத்திற்கான 136.1 Hz அமைதி ஒலி','જપ અને ધ્યાન માટે 136.1 Hz શાંત ઓમ નાદ','ਜਪ ਅਤੇ ਧ્યાਨ ਲਈ 136.1 Hz ਸ਼ਾਂਤ ਓਮ ਧੁਨੀ'],
       omPlay:['Play Om','ॐ चलाएं','Play Om','ஓம் இயக்கு','ઓમ ચલાવો','ਓਮ ਚਲਾવો'],
       omPause:['Pause','रोकें','Pause','நிறுத்து','રોકો','ਰੋਕੋ'],
       omVol:['Volume','आवाज़','Volume','ஒலி','અવાજ','ਆਵਾਜ਼'],
@@ -4001,7 +4001,7 @@ body.has-native-banner .main-content{padding-bottom:calc(172px + env(safe-area-i
         }else row.textContent='App Storage Used: '+formatBytesNice(usedTotal)+' (Full device storage enabled)';
       });
     }
-    function updateAdMobStatusDisplay(){var asr=byId('admobStatusRow');if(asr)asr.textContent='AdMob Status: '+AdManager.getStatus()+' • Launch #'+appLaunchCount+' • Test Rewarded: '+AdManager.CONFIG.REWARDED_AD_UNIT_ID;}
+    function updateAdMobStatusDisplay(){var asr=byId('admobStatusRow');if(asr)asr.textContent='App Status: '+AdManager.getStatus()+' • Launch #'+appLaunchCount;}
     window.addEventListener('digyojan:ad-status',updateAdMobStatusDisplay);
 
     function renderAccountsPane(){
