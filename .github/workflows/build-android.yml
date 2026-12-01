@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Android Release AAB & APK
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-apk:
+  build-release:
     runs-on: ubuntu-latest
 
     steps:
@@ -144,7 +144,17 @@ jobs:
           fi
           test -s www/index.html
 
-      - name: Install Capacitor 8, plugins (AdMob, LocalNotifications, Preferences, Browser), and initialize Android project
+          for CANDIDATE in "icon.png" "Icon.png" "www/icon.png" "www/Icon.png" "assets/icon.png" "assets/logo.png"; do
+            if [ -f "$CANDIDATE" ]; then
+              if [ "$CANDIDATE" != "www/icon.png" ]; then
+                cp "$CANDIDATE" www/icon.png
+              fi
+              echo "Prepared web icon from: $CANDIDATE"
+              break
+            fi
+          done
+
+      - name: Install Capacitor 8, plugins, initialize Android project, and generate App Icons
         run: |
           set -e
           if [ ! -f "package.json" ]; then
@@ -169,6 +179,8 @@ jobs:
             @capacitor/share@^8 \
             @capacitor-community/admob@^8
 
+          npm install --no-save @capacitor/assets sharp
+
           if [ ! -f "capacitor.config.json" ] && [ ! -f "capacitor.config.ts" ]; then
             cat > capacitor.config.json << 'EOF'
           {
@@ -177,7 +189,7 @@ jobs:
             "webDir": "www",
             "plugins": {
               "AdMob": {
-                "initializeForTesting": true
+                "initializeForTesting": false
               },
               "LocalNotifications": {
                 "iconColor": "#6C5CE7"
@@ -190,8 +202,11 @@ jobs:
           const fs = require('fs');
           try {
             const cfg = JSON.parse(fs.readFileSync('capacitor.config.json', 'utf8'));
+            cfg.appId = 'com.digyojan.notes';
+            cfg.appName = 'Digyojan Notes';
+            cfg.webDir = cfg.webDir || 'www';
             cfg.plugins = cfg.plugins || {};
-            cfg.plugins.AdMob = cfg.plugins.AdMob || { initializeForTesting: true };
+            cfg.plugins.AdMob = Object.assign({}, cfg.plugins.AdMob || {}, { initializeForTesting: false });
             cfg.plugins.LocalNotifications = Object.assign({ iconColor: '#6C5CE7' }, cfg.plugins.LocalNotifications || {});
             fs.writeFileSync('capacitor.config.json', JSON.stringify(cfg, null, 2) + '\n', 'utf8');
           } catch (e) {}
@@ -201,6 +216,177 @@ jobs:
           if [ ! -d "android" ]; then
             npx cap add android
           fi
+
+          # Ensure Android app name and strings.xml match "Digyojan Notes"
+          node << 'EOF'
+          const fs = require('fs');
+          const stringsPath = 'android/app/src/main/res/values/strings.xml';
+          if (fs.existsSync(stringsPath)) {
+            let sxml = fs.readFileSync(stringsPath, 'utf8');
+            const setString = (name, val) => {
+              const re = new RegExp(`(<string\\s+name="${name}"[^>]*>)[^<]*(<\\/string>)`);
+              if (re.test(sxml)) sxml = sxml.replace(re, `$1${val}$2`);
+              else sxml = sxml.replace('</resources>', `    <string name="${name}">${val}</string>\n</resources>`);
+            };
+            setString('app_name', 'Digyojan Notes');
+            setString('title_activity_main', 'Digyojan Notes');
+            setString('package_name', 'com.digyojan.notes');
+            setString('custom_url_scheme', 'com.digyojan.notes');
+            fs.writeFileSync(stringsPath, sxml, 'utf8');
+          }
+          EOF
+
+          # Detect icon.png (repo root, www/, or assets/), normalize to 1024x1024, and generate Android icons + splash
+          node << 'EOF'
+          const fs = require('fs');
+          const path = require('path');
+          const { execFileSync } = require('child_process');
+          const sharp = require('sharp');
+
+          (async () => {
+            const candidates = [
+              'icon.png',
+              'Icon.png',
+              'www/icon.png',
+              'www/Icon.png',
+              'assets/icon.png',
+              'assets/logo.png',
+              'resources/icon.png',
+              'resources/logo.png'
+            ];
+            let srcIcon = candidates.find((p) => fs.existsSync(p) && fs.statSync(p).size > 0);
+            if (!srcIcon) {
+              const found = execFileSync('find', ['.', '-maxdepth', '3', '-iname', 'icon.png', '-not', '-path', './node_modules/*', '-not', '-path', './android/*'], { encoding: 'utf8' })
+                .split('\n')
+                .map((s) => s.trim())
+                .filter(Boolean);
+              if (found.length) srcIcon = found[0];
+            }
+
+            if (!srcIcon) {
+              console.log('Warning: icon.png not found in repo or www/. Keeping default Capacitor icon.');
+              return;
+            }
+
+            console.log(`Using source icon: ${srcIcon}`);
+            fs.mkdirSync('assets', { recursive: true });
+            const targetLogo = 'assets/logo.png';
+            const meta = await sharp(srcIcon).metadata();
+
+            if (meta.width >= 1024 && meta.height >= 1024 && meta.width === meta.height) {
+              if (path.resolve(srcIcon) !== path.resolve(targetLogo)) {
+                fs.copyFileSync(srcIcon, targetLogo);
+              }
+            } else {
+              await sharp(srcIcon)
+                .resize(1024, 1024, {
+                  fit: 'contain',
+                  background: { r: 248, g: 247, b: 252, alpha: 0 }
+                })
+                .png()
+                .toFile(targetLogo);
+            }
+
+            try {
+              execFileSync('npx', [
+                'capacitor-assets', 'generate',
+                '--android',
+                '--iconBackgroundColor', '#F8F7FC',
+                '--iconBackgroundColorDark', '#181D2C',
+                '--splashBackgroundColor', '#F8F7FC',
+                '--splashBackgroundColorDark', '#181D2C'
+              ], { stdio: 'inherit' });
+            } catch (err) {
+              console.log('capacitor-assets failed or partial, running sharp mipmap fallback:', err.message);
+            }
+
+            // Verify adaptive & legacy launcher mipmaps; generate via sharp if missing and clean default Capacitor foreground XML
+            const resDir = 'android/app/src/main/res';
+            const densities = [
+              ['mdpi', 48, 108],
+              ['hdpi', 72, 162],
+              ['xhdpi', 96, 216],
+              ['xxhdpi', 144, 324],
+              ['xxxhdpi', 192, 432]
+            ];
+
+            const xxxFg = path.join(resDir, 'mipmap-xxxhdpi/ic_launcher_foreground.png');
+            const xxxLegacy = path.join(resDir, 'mipmap-xxxhdpi/ic_launcher.png');
+
+            if (!fs.existsSync(xxxFg) || !fs.existsSync(xxxLegacy)) {
+              for (const [d, legacySz, fgSz] of densities) {
+                const mDir = path.join(resDir, `mipmap-${d}`);
+                fs.mkdirSync(mDir, { recursive: true });
+
+                await sharp(targetLogo)
+                  .resize(legacySz, legacySz, { fit: 'contain', background: { r: 248, g: 247, b: 252, alpha: 1 } })
+                  .png()
+                  .toFile(path.join(mDir, 'ic_launcher.png'));
+
+                await sharp(targetLogo)
+                  .resize(legacySz, legacySz, { fit: 'contain', background: { r: 248, g: 247, b: 252, alpha: 1 } })
+                  .png()
+                  .toFile(path.join(mDir, 'ic_launcher_round.png'));
+
+                const inner = Math.round(fgSz * 0.66);
+                const pad = Math.floor((fgSz - inner) / 2);
+                const fgBuf = await sharp(targetLogo)
+                  .resize(inner, inner, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+                  .png()
+                  .toBuffer();
+
+                await sharp({
+                  create: { width: fgSz, height: fgSz, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } }
+                })
+                  .composite([{ input: fgBuf, top: pad, left: pad }])
+                  .png()
+                  .toFile(path.join(mDir, 'ic_launcher_foreground.png'));
+              }
+
+              const anydpi = path.join(resDir, 'mipmap-anydpi-v26');
+              fs.mkdirSync(anydpi, { recursive: true });
+              const adaptiveXml = `<?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background"/>
+              <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+          </adaptive-icon>
+          `;
+              fs.writeFileSync(path.join(anydpi, 'ic_launcher.xml'), adaptiveXml, 'utf8');
+              fs.writeFileSync(path.join(anydpi, 'ic_launcher_round.xml'), adaptiveXml, 'utf8');
+            }
+
+            // Ensure ic_launcher_background color exists & avoid 16.7% black-edge inset bug if present
+            const icBgColors = path.join(resDir, 'values/ic_launcher_background.xml');
+            if (!fs.existsSync(icBgColors)) {
+              fs.mkdirSync(path.dirname(icBgColors), { recursive: true });
+              fs.writeFileSync(icBgColors, '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#F8F7FC</color>\n</resources>\n', 'utf8');
+            }
+
+            for (const xmlName of ['ic_launcher.xml', 'ic_launcher_round.xml']) {
+              const xp = path.join(resDir, 'mipmap-anydpi-v26', xmlName);
+              if (fs.existsSync(xp)) {
+                let x = fs.readFileSync(xp, 'utf8');
+                x = x.replace(/16\.7%/g, '16.6%');
+                fs.writeFileSync(xp, x, 'utf8');
+              }
+            }
+
+            // Remove default Capacitor vector foreground if mipmap PNG foreground is active
+            const anydpiLauncher = path.join(resDir, 'mipmap-anydpi-v26/ic_launcher.xml');
+            const defaultVecFg = path.join(resDir, 'drawable-v24/ic_launcher_foreground.xml');
+            if (fs.existsSync(xxxFg) && fs.existsSync(anydpiLauncher)) {
+              const xmlText = fs.readFileSync(anydpiLauncher, 'utf8');
+              if (xmlText.includes('@mipmap/ic_launcher_foreground') && fs.existsSync(defaultVecFg)) {
+                fs.unlinkSync(defaultVecFg);
+              }
+            }
+
+            console.log('Android launcher icons successfully configured.');
+          })().catch((e) => {
+            console.error(e);
+            process.exit(1);
+          });
+          EOF
 
           node << 'EOF'
           const fs = require('fs');
@@ -222,8 +408,14 @@ jobs:
               xml = xml.replace('<application', toAddPerms.join('\n    ') + '\n    <application');
             }
 
-            const admobMeta = '<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3940256099942544~3347511713"/>';
-            if (!xml.includes('com.google.android.gms.ads.APPLICATION_ID') && /<application\b[^>]*>/.test(xml)) {
+            const realAdmobId = 'ca-app-pub-8221167386213128~6888788966';
+            const admobMeta = `<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${realAdmobId}"/>`;
+            if (xml.includes('com.google.android.gms.ads.APPLICATION_ID')) {
+              xml = xml.replace(
+                /<meta-data\b[^>]*com\.google\.android\.gms\.ads\.APPLICATION_ID[^>]*\/?>/,
+                admobMeta
+              );
+            } else if (/<application\b[^>]*>/.test(xml)) {
               xml = xml.replace(/(<application\b[^>]*>)/, `$1\n        ${admobMeta}`);
             }
 
@@ -231,18 +423,122 @@ jobs:
           }
           EOF
 
-      - name: Sync Capacitor and build Debug APK
+      - name: Configure release signing and build Signed Release AAB & APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -e
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "Error: One or more Android release signing secrets are missing."
+            exit 1
+          fi
+
           npx cap sync android
           echo "sdk.dir=$ANDROID_HOME" > android/local.properties
+
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > android/app/release-keystore.jks
+          test -s android/app/release-keystore.jks
+
+          node << 'EOF'
+          const fs = require('fs');
+          const gradlePath = 'android/app/build.gradle';
+          let gradle = fs.readFileSync(gradlePath, 'utf8');
+
+          function findBlockRange(text, regex, fromIndex = 0) {
+            const sub = text.slice(fromIndex);
+            const m = regex.exec(sub);
+            if (!m) return null;
+            const start = fromIndex + m.index;
+            const open = text.indexOf('{', start);
+            if (open === -1) return null;
+            let depth = 0;
+            for (let i = open; i < text.length; i++) {
+              if (text[i] === '{') depth++;
+              else if (text[i] === '}') {
+                depth--;
+                if (depth === 0) return { start, open, close: i };
+              }
+            }
+            return null;
+          }
+
+          const releaseSigningInner = [
+            '        release {',
+            '            storeFile file("release-keystore.jks")',
+            '            storePassword System.getenv("KEYSTORE_PASSWORD")',
+            '            keyAlias System.getenv("KEY_ALIAS")',
+            '            keyPassword System.getenv("KEY_PASSWORD")',
+            '        }'
+          ].join('\n');
+
+          const androidBlk = findBlockRange(gradle, /(^|\n)\s*android\s*\{/);
+          if (!androidBlk) {
+            throw new Error('Could not locate android { ... } block in android/app/build.gradle');
+          }
+
+          const androidSlice = gradle.slice(androidBlk.open, androidBlk.close + 1);
+          const scRel = findBlockRange(androidSlice, /(^|\n)\s*signingConfigs\s*\{/);
+          if (scRel) {
+            const scOpen = androidBlk.open + scRel.open;
+            const scClose = androidBlk.open + scRel.close;
+            const scSlice = gradle.slice(scOpen, scClose + 1);
+            const relInside = findBlockRange(scSlice, /(^|\n)\s*release\s*\{/);
+            if (relInside) {
+              const rStart = scOpen + relInside.start;
+              const rClose = scOpen + relInside.close;
+              gradle = gradle.slice(0, rStart) + '\n' + releaseSigningInner + gradle.slice(rClose + 1);
+            } else {
+              gradle = gradle.slice(0, scOpen + 1) + '\n' + releaseSigningInner + gradle.slice(scOpen + 1);
+            }
+          } else {
+            const btRel = findBlockRange(androidSlice, /(^|\n)\s*buildTypes\s*\{/);
+            const insertAt = btRel ? (androidBlk.open + btRel.start) : (androidBlk.open + 1);
+            const signingSection = `\n    signingConfigs {\n${releaseSigningInner}\n    }\n`;
+            gradle = gradle.slice(0, insertAt) + signingSection + gradle.slice(insertAt);
+          }
+
+          const btBlk = findBlockRange(gradle, /(^|\n)\s*buildTypes\s*\{/);
+          if (!btBlk) {
+            throw new Error('Could not locate buildTypes { ... } block in android/app/build.gradle');
+          }
+          const btSlice = gradle.slice(btBlk.open, btBlk.close + 1);
+          const btRelease = findBlockRange(btSlice, /(^|\n)\s*release\s*\{/);
+          if (btRelease) {
+            const brOpen = btBlk.open + btRelease.open;
+            const brClose = btBlk.open + btRelease.close;
+            let brBody = gradle.slice(brOpen + 1, brClose);
+            if (/\bsigningConfig\b/.test(brBody)) {
+              brBody = brBody.replace(/\bsigningConfig\b[^\n]*/, 'signingConfig signingConfigs.release');
+            } else {
+              brBody = '\n            signingConfig signingConfigs.release' + brBody;
+            }
+            gradle = gradle.slice(0, brOpen + 1) + brBody + gradle.slice(brClose);
+          } else {
+            gradle = gradle.slice(0, btBlk.open + 1) + '\n        release {\n            signingConfig signingConfigs.release\n        }' + gradle.slice(btBlk.open + 1);
+          }
+
+          fs.writeFileSync(gradlePath, gradle, 'utf8');
+          EOF
+
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          ./gradlew bundleRelease assembleRelease --no-daemon --stacktrace
+          test -s app/build/outputs/bundle/release/app-release.aab
+          test -s app/build/outputs/apk/release/app-release.apk
 
-      - name: Upload APK artifact
+      - name: Upload Signed Release AAB artifact
         uses: actions/upload-artifact@v6
         with:
-          name: digyojan-notes-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: digyojan-notes-release-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+
+      - name: Upload Signed Release APK artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: digyojan-notes-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
